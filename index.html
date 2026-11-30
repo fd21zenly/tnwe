@@ -1001,9 +1001,9 @@ const NAV_VIEWS = ['send','receive','settings'];
 function vNav(){
   const item = (v, act, icon, label) => `<button ${act} ${S.view===v?'aria-current="page"':''}><span class="ic">${icon}</span>${label}</button>`;
   return `<nav class="nav" aria-label="${t('mode')}">
+    ${item('settings','data-act="settings"',I.gear.replace('width="18" height="18"','width="17" height="17"'),t('settings'))}
     ${item('send','data-go="send"',I.up,t('send'))}
     ${item('receive','data-go="receive"',I.down,t('receive'))}
-    ${item('settings','data-act="settings"',I.gear.replace('width="18" height="18"','width="17" height="17"'),t('settings'))}
   </nav>`;
 }
 /* ---------- render ---------- */
