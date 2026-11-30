@@ -571,7 +571,6 @@ function vReceive(){
       <button class="ibtn" data-act="qr" aria-label="${t('showQrFull')}">${I.qr}</button>
     </div>
     <div style="flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 0 2px">
-      <div class="small" style="text-align:center">${t('reqAmt')} <span style="color:var(--dim)">${t('optional')}</span></div>
       <div class="amount"><span class="n" style="color:${n>0?'var(--tx)':'var(--zero)'}">${showAmt(S.reqAmt)}</span><span class="u">${S.tok}</span></div>
       ${assetRow()}
     </div>
