@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallet extension prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root,.popup{--bg:#16181C;--s1:#212429;--s2:#2F333A;--line:#454B54;--tx:#F2F3F5;--mu:#A1A7B1;--dim:#878E99;--ac:#C8F169;--ac-tx:#C8F169;--on-ac:#16181C;--warn:#F5B97A;--err:#FF8A7A;--zero:#5F6670;--sheet:#1B1D22;--hover:#292C32;--edge:#363A41;--tint:.07}
+.popup[data-theme=light]{--bg:#E3E5E9;--s1:#F1F2F4;--s2:#D7DADF;--line:#B4BAC3;--tx:#15171A;--mu:#5B626D;--dim:#6E7580;--ac:#C8F169;--ac-tx:#4A760B;--on-ac:#15171A;--warn:#A9600F;--err:#C9372A;--zero:#A9AFB8;--sheet:#E3E5E9;--hover:#F6F7F8;--edge:#C9CDD4;--tint:.13}
+.popup[data-theme=light] .seg{background:var(--s2)}
+.popup[data-theme=light] .seg button[aria-selected=true]{background:var(--s1);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.popup[data-theme=light] .qrcard{box-shadow:0 0 0 1px var(--s2)}
+.popup[data-theme=light] .scrim{background:rgba(20,22,26,.35)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#2A2D33;font-family:Geist,'Noto Sans Arabic','Noto Sans JP',system-ui,sans-serif;color:var(--tx)}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:24px}
+.caption{font-size:12px;color:var(--mu)}
+.popup{width:360px;height:600px;background:var(--bg);color:var(--tx);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45),0 0 0 1px var(--edge);position:relative;transition:background .2s}
+.screen{height:100%;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.mono,.oneaddr,.keypad,.code,.cells{direction:ltr;unicode-bidi:isolate}
+.amount .n{direction:ltr;unicode-bidi:isolate}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+[dir=rtl] .rtlflip{transform:scaleX(-1)}
+[dir=rtl] .ttl span{transform-origin:right center}
+.seg{display:flex;padding:3px;gap:3px;background:var(--s1);border-radius:12px;height:36px;flex:none}
+.seg button{flex:1;border-radius:9px;font-size:13px;font-weight:500;color:var(--mu)}
+.seg button[aria-selected=true]{background:var(--s2);color:var(--tx);font-weight:600}
+.bar{display:flex;align-items:center;gap:8px;height:52px;padding-block:0;padding-inline:12px 6px;background:var(--s1);border:1px solid var(--s1);border-radius:14px;flex:none}
+.bar:focus-within{border-color:var(--s2)}
+.bar .lbl{font-size:13px;font-weight:600;color:var(--mu);min-width:22px;flex:none}
+.bar input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--tx);font-family:'Geist Mono',monospace;font-size:14px;font-weight:500}
+.bar input::placeholder{color:var(--dim);font-family:Geist,sans-serif}
+.ibtn{width:36px;height:36px;border-radius:10px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none;color:var(--tx)}
+.ibtn.muted{color:var(--mu)}
+.amount{display:flex;align-items:baseline;justify-content:center;gap:8px;height:52px;flex:none}
+.amount .n{font-size:44px;font-weight:600;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+.amount .u{font-size:18px;font-weight:500;color:var(--mu)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.chip{display:flex;align-items:center;gap:6px;height:30px;padding-block:0;padding-inline:3px 10px;border-radius:15px;background:var(--s1);font-size:12px;font-weight:500}
+.tok{width:24px;height:24px;border-radius:12px;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.tok .net{position:absolute;right:-4px;bottom:-4px;width:14px;height:14px;border-radius:50%;border:2px solid var(--s1);font-size:7px;display:flex;align-items:center;justify-content:center}
+.small{font-size:12px;color:var(--mu)}
+.linkbtn{font-size:12px;color:var(--mu);text-decoration:underline;text-decoration-color:var(--s2);text-underline-offset:3px}
+.max.clr{color:var(--tx)}
+.max:disabled{color:var(--dim);cursor:default}
+.max{height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--s2);color:var(--ac-tx);font-size:11px;font-weight:600}
+.keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1;min-height:0}
+.keypad button{min-height:40px;border-radius:12px;font-family:'Geist Mono',monospace;font-size:22px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.keypad button:hover{background:var(--s1)}
+.keypad button:active{background:var(--s2)}
+.primary{height:48px;flex:none;border-radius:14px;background:var(--ac);color:var(--on-ac);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.primary:disabled{background:var(--s1);color:var(--dim);cursor:default}
+.secondary{background:var(--s2);color:var(--tx)}
+.addr{display:flex;align-items:center;gap:6px;height:52px;padding-block:0;padding-inline:12px 6px;background:var(--s1);border-radius:14px;flex:none}
+.addr .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.copy{height:36px;padding:0 11px;border-radius:10px;background:var(--s2);font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.copy.done{background:var(--ac);color:var(--on-ac)}
+.head{display:flex;align-items:center;gap:10px;height:36px;flex:none}
+.head h1{margin:0;font-size:15px;font-weight:600;flex:1}
+.back{width:36px;height:36px;border-radius:10px;background:var(--s1);display:flex;align-items:center;justify-content:center}
+.legend{font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.6px;margin:4px 0 0}
+.opt{display:flex;align-items:center;gap:12px;height:60px;padding:0 12px;border-radius:14px;border:1px solid var(--s1);background:var(--s1);text-align:start;width:100%;flex:none}
+.opt[aria-pressed=true]{border-color:var(--ac)}
+.opt .big{width:34px;height:34px;border-radius:17px;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.opt .sq{border-radius:17px;font-size:14px}
+.opt .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.radio{width:18px;height:18px;border-radius:9px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.opt[aria-pressed=true] .radio{border-color:var(--ac)}
+.opt[aria-pressed=true] .radio::after{content:"";width:8px;height:8px;border-radius:4px;background:var(--ac)}
+.tabs{display:flex;gap:6px;flex:none}
+.tabs button{height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--s2);font-size:12px;font-weight:600;color:var(--mu)}
+.tabs button[aria-selected=true]{background:var(--tx);border-color:var(--tx);color:var(--bg)}
+.list{list-style:none;margin:0 -4px;padding:0 4px 4px;display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:0}
+.list button{display:flex;align-items:center;gap:12px;height:54px;width:100%;padding:0 12px;background:var(--s1);border-radius:14px;text-align:start}
+.list button:hover{background:var(--hover)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:none}
+.tile{padding:12px;background:var(--s1);border-radius:14px;display:flex;flex-direction:column;gap:4px}
+.tile b{font-size:22px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.qrcard{background:#fff;border-radius:18px;padding:14px;width:244px;height:244px;align-self:center;flex:none}
+.qrcard svg{width:100%;height:100%;display:block}
+.pills{display:flex;justify-content:center;gap:6px;flex:none}
+.pill{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 3px;border-radius:14px;background:var(--s1);font-size:12px;font-weight:500}
+.dot{width:22px;height:22px;border-radius:11px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.oneaddr{font-family:'Geist Mono',monospace;font-size:16px;font-weight:500;padding:8px 14px;border-radius:10px;background:var(--s1)}
+.warn{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:16px;color:var(--mu);margin:0}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:var(--tx);color:var(--bg);font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px;white-space:nowrap;pointer-events:none}
+.scrim{position:absolute;inset:0;background:rgba(10,11,13,.6);border:0;width:100%}
+.sheet{position:absolute;left:10px;right:10px;bottom:10px;background:var(--sheet);border-radius:20px;padding:8px 16px 18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -10px 40px rgba(0,0,0,.4);animation:up .18s ease-out}
+.sheet .opt{background:var(--s1)}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);align-self:center;margin-bottom:4px}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.code{display:flex;justify-content:center;gap:8px}
+.pair{font-family:'Geist Mono',monospace;font-size:30px;font-weight:500;letter-spacing:3px;padding:6px 6px 6px 9px;border-radius:9px;background:rgba(var(--c),var(--tint))}
+.pw{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pbar{width:55%;height:3px;border-radius:2px;background:rgba(var(--c),.85)}
+.codecard{background:var(--s1);border-radius:18px;padding:22px 16px 14px;display:flex;flex-direction:column;align-items:center;gap:12px;flex:none}
+.codecard.expired .code{opacity:.35}
+.ttl{width:100%;height:3px;border-radius:2px;background:var(--s2);overflow:hidden}
+.ttl span{display:block;width:100%;height:100%;background:var(--mu);transform-origin:left center;will-change:transform;animation-name:drain;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.summary{margin:0;background:var(--s1);border-radius:14px;padding:4px 14px;flex:none}
+.summary div{display:flex;justify-content:space-between;align-items:center;height:38px;border-bottom:1px solid var(--s2)}
+.summary div:last-child{border-bottom:0}
+.summary dt{font-size:12px;color:var(--mu)}
+.summary dd{margin:0;font-size:14px;font-weight:500}
+.pulse{width:8px;height:8px;border-radius:4px;background:var(--ac);animation:pl 1.2s ease-in-out infinite}
+@keyframes pl{50%{opacity:.25}}
+.cells{display:flex;justify-content:center;gap:10px;flex:none}
+.cpair{display:flex;align-items:center;gap:6px;height:52px;padding:0 11px;border-radius:12px;background:rgba(var(--c),var(--tint));border:1px solid transparent}
+.cpair.act{border-color:var(--line)}
+.slot{width:16px;height:30px;display:flex;align-items:center;justify-content:center;font-family:'Geist Mono',monospace;font-size:24px;font-weight:500;position:relative}
+.slot.cur::after{content:"";width:2px;height:24px;border-radius:1px;background:var(--tx);animation:pl 1s steps(1) infinite}
+.dash{width:8px;height:2px;border-radius:1px;background:var(--tx);opacity:.22}
+.primary:disabled.secondary{background:var(--s1)}
+.txic{width:34px;height:34px;border-radius:17px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--s2);color:var(--tx)}
+.txic.in{background:rgba(200,241,105,.16);color:var(--ac-tx)}
+.txic.big{width:48px;height:48px;border-radius:24px}
+.txic.big svg{width:20px;height:20px}
+.pend{font-size:10px;font-weight:600;color:var(--warn);background:rgba(245,185,122,.12);padding:2px 6px;border-radius:5px;margin-inline-start:4px;vertical-align:1px}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--ac-tx);background:rgba(200,241,105,.16);padding:5px 10px;border-radius:12px}
+.status.p{color:var(--warn);background:rgba(245,185,122,.1)}
+.status.p .pulse{background:var(--warn)}
+.summary dd{display:flex;align-items:center;gap:6px}
+.mini{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.mini:hover{background:var(--s2);color:var(--tx)}
+.scanner{--tx:#F2F3F5;--mu:#A1A7B1;--s1:#212429;--s2:#2F333A;color:var(--tx);position:absolute;inset:0;background:#0F1013;padding:14px 16px 16px;display:flex;flex-direction:column;gap:18px;animation:fade .15s ease-out}
+@keyframes fade{from{opacity:0}}
+.finder{position:relative;width:248px;height:248px;align-self:center;margin-top:24px;border-radius:20px;overflow:hidden;background:radial-gradient(120% 90% at 30% 20%,#2B2F36 0%,#1A1C21 55%,#121317 100%)}
+.finder::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 2px,transparent 2px 7px);filter:blur(.4px)}
+.finder .c{position:absolute;width:34px;height:34px;border:3px solid var(--tx);opacity:.9}
+.finder .tl{top:14px;left:14px;border-right:0;border-bottom:0;border-top-left-radius:12px}
+.finder .tr{top:14px;right:14px;border-left:0;border-bottom:0;border-top-right-radius:12px}
+.finder .bl{bottom:14px;left:14px;border-right:0;border-top:0;border-bottom-left-radius:12px}
+.finder .br{bottom:14px;right:14px;border-left:0;border-top:0;border-bottom-right-radius:12px}
+.sweep{position:absolute;left:24px;right:24px;height:2px;border-radius:1px;background:var(--ac);box-shadow:0 0 14px 2px rgba(200,241,105,.55);animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes sweep{from{top:28px}to{top:218px}}
+.bar.hit{border-color:var(--ac);transition:border-color .3s}
+.srow{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;background:var(--s1);border-radius:14px;width:100%;text-align:start;flex:none}
+.srow .mid{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.srow .ttl1{font-size:14px;font-weight:500}
+.sico{width:32px;height:32px;border-radius:9px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none;color:var(--tx)}
+button.srow:hover{background:var(--hover)}
+.switch{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+.switch[aria-checked=true]{background:var(--ac)}
+.switch[aria-checked=true]::after{transform:translateX(18px)}
+[dir=rtl] .switch[aria-checked=true]::after{transform:translateX(-18px)}
+.danger{background:rgba(255,138,122,.1);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;flex:none}
+.danger p{margin:0;font-size:13px;line-height:19px}
+.agree{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:18px;cursor:pointer;flex:none}
+.agree input{width:18px;height:18px;margin:0;accent-color:var(--ac);flex:none}
+.keybox{font-family:'Geist Mono',monospace;font-size:10.5px;line-height:15px;white-space:pre-wrap;word-break:break-all;overflow:auto;background:var(--s1);border-radius:12px;padding:12px;margin:0;direction:ltr;text-align:left;flex:1;min-height:0;user-select:all}
+.keywrap{position:relative;flex:1;min-height:0;display:flex;border-radius:12px;overflow:hidden}
+.keywrap .keybox{flex:1}
+.keybox.blurred{filter:blur(6px);user-select:none;pointer-events:none}
+.keycover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;background:rgba(0,0,0,.05)}
+.keycover:hover{background:rgba(0,0,0,.1)}
+.srow.red .ttl1{color:var(--err)}
+.srow.big{min-height:68px}
+.dialog{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);background:var(--sheet);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.45);animation:pop .16s ease-out}
+.dialog h2{margin:4px 0 0;font-size:17px;font-weight:600}
+.dialog p{margin:0;font-size:13px;line-height:19px;color:var(--mu)}
+.dialog > div{align-self:stretch}
+@keyframes pop{from{opacity:0;transform:translateY(-46%) scale(.97)}}
+.btn-danger{background:#D63B40;color:#fff}
+.logo{width:64px;height:64px;border-radius:20px;background:var(--ac);color:var(--on-ac);display:flex;align-items:center;justify-content:center}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--s2);border-top-color:var(--ac);animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+textarea.imp{resize:none;border:1px solid var(--s2);color:var(--tx);outline:none;width:100%;user-select:text}
+textarea.imp:focus{border-color:var(--line)}
+textarea.imp.bad{border-color:var(--err)}
+textarea.imp::placeholder{color:var(--dim)}
+.steps{display:flex;gap:8px;flex:none}
+.st{flex:1;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;font-weight:500;color:var(--dim);padding-top:8px;position:relative}
+.st::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;border-radius:2px;background:var(--s2)}
+.st.cur{color:var(--tx)}.st.cur::before{background:var(--tx)}
+.st.done{color:var(--ac-tx)}.st.done::before{background:var(--ac)}
+.st svg{width:11px;height:11px}
+.summary.tight div{height:32px}
+.codecard{padding:18px 16px 12px}
+.balbox{display:flex;align-items:center;gap:6px;height:48px;padding-block:0;padding-inline:4px 6px;background:var(--s1);border-radius:14px;flex:none}
+.balbtn{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:40px;padding:0 8px 0 4px;border-radius:10px;text-align:start}
+.balbtn:hover{background:var(--hover)}
+.wic{width:30px;height:30px;border-radius:9px;background:var(--s2);color:var(--mu);display:flex;align-items:center;justify-content:center;flex:none}
+.bt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.bl{font-size:10.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bv{font-size:13.5px;font-weight:600;white-space:nowrap}
+.bv .mono{font-weight:500}
+.balbox .max{border:0;background:var(--s2);height:30px;padding:0 10px;border-radius:8px}
+.balbox .max:disabled{background:transparent}
+.wtree{display:flex;flex-direction:column;gap:8px;overflow:auto;flex:1;min-height:0;padding:2px 2px 4px;margin:0 -2px}
+.wnode{position:relative;flex:none}
+.wnode.d1{margin-inline-start:18px}.wnode.d2{margin-inline-start:36px}
+.wnode.d1::before,.wnode.d2::before{content:"";position:absolute;inset-inline-start:-11px;top:-8px;height:34px;width:9px;border-inline-start:1.5px solid var(--line);border-bottom:1.5px solid var(--line);border-end-start-radius:7px}
+.wcard{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 12px;background:var(--s1);border:1px solid var(--s1);border-radius:14px;text-align:start}
+.wcard[aria-pressed=true]{border-color:var(--ac)}
+.wcard .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wcard .ttl1{font-size:14px;font-weight:500}
+.wcard[aria-pressed=true] .radio{border-color:var(--ac)}
+.wcard[aria-pressed=true] .radio::after{content:"";width:8px;height:8px;border-radius:4px;background:var(--ac)}
+.dep{width:30px;height:30px;border-radius:9px;background:var(--s2);font-family:'Geist Mono',monospace;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.addw{display:flex;align-items:center;gap:10px;width:100%;height:50px;padding:0 12px;border-radius:14px;border:1.5px dashed var(--line);font-size:13px;font-weight:500;color:var(--mu)}
+.addw:hover{border-color:var(--mu);color:var(--tx)}
+.plusic{width:26px;height:26px;border-radius:8px;background:var(--ac);color:var(--on-ac);display:flex;align-items:center;justify-content:center;flex:none}
+.ppform{display:flex;flex-direction:column;gap:6px;padding:12px;background:var(--s1);border-radius:14px;border:1px solid var(--line)}
+.ppin{display:flex;align-items:center;gap:4px;height:40px;padding-inline:10px 4px;background:var(--bg);border-radius:10px;border:1px solid var(--s2)}
+.ppin:focus-within{border-color:var(--line)}
+.ppin input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--tx);font-family:inherit;font-size:14px}
+.faucet{position:relative;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;padding-inline:12px 10px;background:var(--s1);border-radius:14px;flex:none;overflow:hidden}
+.faucet .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.faucet .ttl1{font-size:14px;font-weight:500}
+.faucet #fct{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--s2)}
+.fbar span{display:block;height:100%;background:var(--ac);transform-origin:left center;animation-name:drain;animation-timing-function:linear;animation-fill-mode:forwards}
+[dir=rtl] .fbar span{transform-origin:right center}
+.primary{line-height:1.15;text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="caption">Wallet extension · 360 × 600 popup · click through, or type numbers on your keyboard</div>
+<main class="popup" id="app" aria-live="polite"></main>
+
+<script>
+// Copyright (c) 2009 Kazuhiko Arase
+// Licensed under the MIT license:
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
+(function(){
+/* ================= i18n ================= */
+const L = {
+en:{name:'English',
+send:'Send',receive:'Receive',settings:'Settings',mode:'Mode',to:'To',toPh:'Paste address or ENS',clearTo:'Clear recipient',scanQr:'Scan QR code',on:'on',
+curA:'Currency: {t}. Change',netA:'Network: {n}. Change',balanceAmt:'Balance {a} {t}',max:'MAX',clear:'CLEAR',looking:'Looking for a QR code…',cancel:'Cancel',
+closeScanner:'Close scanner',close:'Close',selCur:'Select currency',selNet:'Select network',balOn:'Balances on {n}',yourOnEach:'Your {t} on each network',
+usdcFull:'US Dollar Coin',eurcFull:'Euro Coin',feeArc:'Fees paid in TestUSDC',feeEth:'Fees paid in TestETH',amountKp:'Amount keypad',codeKp:'Code keypad',del:'Delete',
+addWho:'Add who to pay',checkAddr:'Check the address',notEnough:'Not enough {t} on {n}',enterAmt:'Enter an amount',sendX:'Send {a} {t}',payCode:'Pay with a code',code:'Code',
+yourAddr:'Your {n} address',copied:'Copied',copy:'Copy',showQrFull:'Show QR code full screen',reqAmt:'Request an amount',optional:'(optional)',showQr:'Show QR',getCode:'Get code',
+codeAria:'Code {c}',digitsAria:'{k} of 8 digits entered',backRecv:'Back to Receive',payCodeTitle:'Payment code',
+codeExplain:'Give this code to the person paying you. They enter it in their wallet to see your request.',expired:'Code expired',expiresIn:'Expires in {t}',
+amount:'Amount',network:'Network',anyAmtT:'Any amount ({t})',waiting:'Waiting for the sender…',copyCode:'Copy code',newCode:'New code',pay:'Pay',youChoose:'You choose the amount',
+yourBal:'Your balance',diffCode:'Enter a different code',payX:'Pay {a} {t}',contAmt:'Continue to amount',finding:'Finding the request…',xOf8:'{k} of 8',
+typeKb:'You can also type on your keyboard',backSend:'Back to Send',enterCodeFrom:"Enter the 8-digit code from the person you're paying.",recvOn:'Receive {t} on {n}',
+qrAria:'QR code to pay {t} on {n}',requesting:'Requesting {a} {t}',anyScan:'Any amount · scan to pay',addrCopied:'Address copied',copyAddr:'Copy address',
+onlySend:'Only send {t} on {n} to this address. Other tokens or networks may be lost.',back:'Back',balance:'Balance',onNet:'on {n}',history:'History',received:'Received',
+sent:'Sent',pending:'Pending',confirmed:'Confirmed',noAct:'No {t} activity on {n} yet',txTitle:'Transaction',backBal:'Back to Balance',from:'From',date:'Date',
+fee:'Network fee',paidBySender:'Paid by sender',method:'Method',txId:'Transaction ID',copyTxA:'Copy transaction ID',viewOn:'View on {x}',arcExplorer:'TestArc explorer',
+m_code:'8-digit code',m_qr:'QR code',m_addr:'Address',justNow:'Just now',minAgo:'{n} min ago',hAgo:'{n} h ago',toastSent:'Sent {a} {t} to {to}',codeCopied:'Code copied',
+explorerT:'Opens the block explorer',scanned:'Address scanned',appearance:'Appearance',lightMode:'Light mode',language:'Language',security:'Security',
+recovery:'Recovery method',recoveryType:'SSH key · ed25519',exportKey:'Export recovery key',exportSub:'Your SSH key replaces a 24-word phrase',selLang:'Select language',
+version:'Wallet prototype · v0.1',exTitle:'Export recovery key',
+exWarn1:'This SSH key is the only way to restore your wallet. It replaces the 24-word recovery phrase.',
+exWarn2:'Anyone with this key can move all of your funds. Never share it, paste it into a website, or send it to support.',
+exAgree:'I understand, and no one can see my screen',reveal:'Show my key',keyTitle:'Private key',fingerprint:'Fingerprint',download:'Download',copyKey:'Copy key',
+wipe:'Wipe wallet from this device',wipeSub:'Removes your key and all data here',wipeQ:'Wipe this wallet?',wipeBody:"Your key and wallet data will be deleted from this device. If you haven't exported your SSH key, your funds can't be recovered.",wipeYes:'Wipe wallet',wiped:'Wallet wiped',setupT:'Set up your wallet',setupSub:'Your wallet is secured by an SSH key instead of a 24-word phrase.',createT:'Create a new wallet',createSub:'Generates a new ed25519 SSH key on this device',importT:'Import an SSH key',importSub:'Paste or upload your existing private key',generating:'Generating your key…',newKeyT:'Your new key',savedChk:"I've saved my key somewhere safe",cont:'Continue',upload:'Upload key file',importBtn:'Import wallet',badKey:"This doesn't look like an OpenSSH private key.",restoring:'Restoring your wallet…',ready:'Wallet ready',restored:'Wallet restored',pasteLbl:'Private key',codeType:'Code type',step:'Step {n} of 2',firstCode:'First code',secondCode:'Second code',g1Explain:'Share the first code. The second code appears once the sender enters it.',g2Explain:'First code entered. Now share the second code to complete the request.',g1Wait:'Waiting for the sender to enter code 1…',g2Wait:'Waiting for the sender to enter code 2…',g1Done:'Code 1 entered',checking:'Checking code…',gEnter1:"Enter the first 6-digit code from the person you're paying.",gEnter2:'First code accepted. Now enter their second code.',xOf6:'{k} of 6',digits6Aria:'{k} of 6 digits entered',startOver:'Start over',ppTitle:'Add a passphrase?',ppSub:'Optional. A passphrase derives a separate wallet from your SSH key. The same key and passphrase always give the same wallet.',mainW:'Main wallet',ppW:'Passphrase wallet',depth:'Depth {n}',addPp:'Add a passphrase wallet',addSub:'Add sub-wallet at depth {n}',ppLbl:'Passphrase',ppConfirm:'Confirm passphrase',derive:'Derive wallet',deriving:'Deriving…',ppMismatch:"Passphrases don't match",ppEmpty:'Enter a passphrase',ppWarn:"A forgotten passphrase can't be recovered. Without it, that wallet can't be opened.",skip:'Skip for now',finish:'Open wallet',maxDepth:'Maximum depth reached',ppTitleI:'Used a passphrase?',ppSubI:'If you made passphrase wallets with this key, enter the same passphrases to open them again. Otherwise, skip.',faucetT:'Request test funds',faucetSub:'{a} {t} every 24 h',faucetBtn:'Request',faucetNext:'Next request in {t}',faucetGot:'Received {a} {t} from the faucet',m_faucet:'Faucet',ethExplorer:'TestEthereum explorer',payCodeBtn:'Payment Code',showKey:'Show key',hideKeyShort:'Hide key',keyCopied:'Key copied',saved:'Saved as {f}',hideKey:'Done',storeTip:'Keep it offline, e.g. on an encrypted drive or in a password manager.'},
+
+ro:{name:'Română',
+send:'Trimite',receive:'Primește',settings:'Setări',mode:'Mod',to:'Către',toPh:'Lipește adresa sau ENS',clearTo:'Șterge destinatarul',scanQr:'Scanează cod QR',on:'pe',
+curA:'Monedă: {t}. Schimbă',netA:'Rețea: {n}. Schimbă',balanceAmt:'Sold {a} {t}',max:'MAX',clear:'ȘTERGE',looking:'Se caută un cod QR…',cancel:'Anulează',
+closeScanner:'Închide scanerul',close:'Închide',selCur:'Alege moneda',selNet:'Alege rețeaua',balOn:'Solduri pe {n}',yourOnEach:'{t} pe fiecare rețea',
+usdcFull:'US Dollar Coin',eurcFull:'Euro Coin',feeArc:'Taxe plătite în TestUSDC',feeEth:'Taxe plătite în TestETH',amountKp:'Tastatură sumă',codeKp:'Tastatură cod',del:'Șterge',
+addWho:'Adaugă destinatarul',checkAddr:'Verifică adresa',notEnough:'{t} insuficient pe {n}',enterAmt:'Introdu o sumă',sendX:'Trimite {a} {t}',payCode:'Plătește cu un cod',code:'Cod',
+yourAddr:'Adresa ta {n}',copied:'Copiat',copy:'Copiază',showQrFull:'Arată codul QR pe tot ecranul',reqAmt:'Cere o sumă',optional:'(opțional)',showQr:'Arată QR',getCode:'Obține cod',
+codeAria:'Cod {c}',digitsAria:'{k} din 8 cifre introduse',backRecv:'Înapoi la Primește',payCodeTitle:'Cod de plată',
+codeExplain:'Dă acest cod persoanei care te plătește. Îl introduce în portofelul său ca să vadă cererea ta.',expired:'Cod expirat',expiresIn:'Expiră în {t}',
+amount:'Sumă',network:'Rețea',anyAmtT:'Orice sumă ({t})',waiting:'Se așteaptă plătitorul…',copyCode:'Copiază codul',newCode:'Cod nou',pay:'Plătești',youChoose:'Tu alegi suma',
+yourBal:'Soldul tău',diffCode:'Introdu alt cod',payX:'Plătește {a} {t}',contAmt:'Continuă la sumă',finding:'Se caută cererea…',xOf8:'{k} din 8',
+typeKb:'Poți tasta și de la tastatură',backSend:'Înapoi la Trimite',enterCodeFrom:'Introdu codul de 8 cifre primit de la persoana pe care o plătești.',recvOn:'Primește {t} pe {n}',
+qrAria:'Cod QR pentru plată în {t} pe {n}',requesting:'Ceri {a} {t}',anyScan:'Orice sumă · scanează ca să plătești',addrCopied:'Adresă copiată',copyAddr:'Copiază adresa',
+onlySend:'Trimite doar {t} pe {n} la această adresă. Alte monede sau rețele se pot pierde.',back:'Înapoi',balance:'Sold',onNet:'pe {n}',history:'Istoric',received:'Primit',
+sent:'Trimis',pending:'În așteptare',confirmed:'Confirmat',noAct:'Nicio activitate {t} pe {n} încă',txTitle:'Tranzacție',backBal:'Înapoi la Sold',from:'De la',date:'Data',
+fee:'Taxă de rețea',paidBySender:'Plătită de expeditor',method:'Metodă',txId:'ID tranzacție',copyTxA:'Copiază ID-ul tranzacției',viewOn:'Vezi pe {x}',arcExplorer:'exploratorul TestArc',
+m_code:'Cod de 8 cifre',m_qr:'Cod QR',m_addr:'Adresă',justNow:'Chiar acum',minAgo:'acum {n} min',hAgo:'acum {n} h',toastSent:'Ai trimis {a} {t} către {to}',codeCopied:'Cod copiat',
+explorerT:'Deschide exploratorul de blocuri',scanned:'Adresă scanată',appearance:'Aspect',lightMode:'Mod luminos',language:'Limbă',security:'Securitate',
+recovery:'Metodă de recuperare',recoveryType:'Cheie SSH · ed25519',exportKey:'Exportă cheia de recuperare',exportSub:'Cheia SSH înlocuiește fraza de 24 de cuvinte',selLang:'Alege limba',
+version:'Prototip portofel · v0.1',exTitle:'Exportă cheia de recuperare',
+exWarn1:'Această cheie SSH este singura cale de a-ți restaura portofelul. Înlocuiește fraza de recuperare de 24 de cuvinte.',
+exWarn2:'Oricine are această cheie îți poate muta toate fondurile. Nu o distribui, nu o lipi pe un site și nu o trimite echipei de suport.',
+exAgree:'Înțeleg, iar nimeni nu îmi poate vedea ecranul',reveal:'Arată cheia',keyTitle:'Cheie privată',fingerprint:'Amprentă',download:'Descarcă',copyKey:'Copiază cheia',
+wipe:'Șterge portofelul de pe acest dispozitiv',wipeSub:'Elimină cheia și toate datele de aici',wipeQ:'Ștergi acest portofel?',wipeBody:'Cheia și datele portofelului vor fi șterse de pe acest dispozitiv. Dacă nu ți-ai exportat cheia SSH, fondurile nu mai pot fi recuperate.',wipeYes:'Șterge portofelul',wiped:'Portofel șters',setupT:'Configurează portofelul',setupSub:'Portofelul tău este securizat cu o cheie SSH în loc de o frază de 24 de cuvinte.',createT:'Creează un portofel nou',createSub:'Generează o cheie SSH ed25519 nouă pe acest dispozitiv',importT:'Importă o cheie SSH',importSub:'Lipește sau încarcă cheia privată existentă',generating:'Se generează cheia…',newKeyT:'Cheia ta nouă',savedChk:'Mi-am salvat cheia într-un loc sigur',cont:'Continuă',upload:'Încarcă fișierul cheii',importBtn:'Importă portofelul',badKey:'Aceasta nu pare a fi o cheie privată OpenSSH.',restoring:'Se restaurează portofelul…',ready:'Portofel gata',restored:'Portofel restaurat',pasteLbl:'Cheie privată',codeType:'Tip de cod',step:'Pasul {n} din 2',firstCode:'Primul cod',secondCode:'Al doilea cod',g1Explain:'Dă primul cod. Al doilea cod apare după ce plătitorul îl introduce.',g2Explain:'Primul cod a fost introdus. Acum dă al doilea cod ca să finalizezi cererea.',g1Wait:'Se așteaptă introducerea codului 1…',g2Wait:'Se așteaptă introducerea codului 2…',g1Done:'Codul 1 a fost introdus',checking:'Se verifică codul…',gEnter1:'Introdu primul cod de 6 cifre de la persoana pe care o plătești.',gEnter2:'Primul cod a fost acceptat. Acum introdu al doilea cod.',xOf6:'{k} din 6',digits6Aria:'{k} din 6 cifre introduse',startOver:'Începe din nou',ppTitle:'Adaugi o frază de acces?',ppSub:'Opțional. O frază de acces derivă un portofel separat din cheia ta SSH. Aceeași cheie și aceeași frază dau mereu același portofel.',mainW:'Portofel principal',ppW:'Portofel cu frază',depth:'Nivel {n}',addPp:'Adaugă un portofel cu frază',addSub:'Adaugă un subportofel pe nivelul {n}',ppLbl:'Frază de acces',ppConfirm:'Confirmă fraza',derive:'Derivă portofelul',deriving:'Se derivă…',ppMismatch:'Frazele nu se potrivesc',ppEmpty:'Introdu o frază de acces',ppWarn:'O frază uitată nu poate fi recuperată. Fără ea, acel portofel nu poate fi deschis.',skip:'Sari peste',finish:'Deschide portofelul',maxDepth:'Nivelul maxim a fost atins',ppTitleI:'Ai folosit o frază de acces?',ppSubI:'Dacă ai creat portofele cu frază cu această cheie, introdu aceleași fraze ca să le deschizi din nou. Altfel, sari peste.',faucetT:'Cere fonduri de test',faucetSub:'{a} {t} la 24 h',faucetBtn:'Cere',faucetNext:'Următoarea cerere în {t}',faucetGot:'Ai primit {a} {t} de la faucet',m_faucet:'Faucet',ethExplorer:'exploratorul TestEthereum',payCodeBtn:'Cod de plată',showKey:'Arată cheia',hideKeyShort:'Ascunde cheia',keyCopied:'Cheie copiată',saved:'Salvată ca {f}',hideKey:'Gata',storeTip:'Păstreaz-o offline, de exemplu pe un disc criptat sau într-un manager de parole.'},
+
+ar:{name:'العربية',
+send:'إرسال',receive:'استلام',settings:'الإعدادات',mode:'الوضع',to:'إلى',toPh:'الصق العنوان أو ENS',clearTo:'مسح المستلم',scanQr:'مسح رمز QR',on:'على',
+curA:'العملة: {t}. تغيير',netA:'الشبكة: {n}. تغيير',balanceAmt:'الرصيد {a} {t}',max:'الكل',clear:'مسح',looking:'جارٍ البحث عن رمز QR…',cancel:'إلغاء',
+closeScanner:'إغلاق الماسح',close:'إغلاق',selCur:'اختر العملة',selNet:'اختر الشبكة',balOn:'الأرصدة على {n}',yourOnEach:'رصيدك من {t} على كل شبكة',
+usdcFull:'عملة الدولار الأمريكي',eurcFull:'عملة اليورو',feeArc:'الرسوم تُدفع بـ TestUSDC',feeEth:'الرسوم تُدفع بـ TestETH',amountKp:'لوحة إدخال المبلغ',codeKp:'لوحة إدخال الرمز',del:'حذف',
+addWho:'أضف المستلم',checkAddr:'تحقق من العنوان',notEnough:'رصيد {t} غير كافٍ على {n}',enterAmt:'أدخل مبلغًا',sendX:'إرسال {a} {t}',payCode:'الدفع برمز',code:'رمز',
+yourAddr:'عنوانك على {n}',copied:'تم النسخ',copy:'نسخ',showQrFull:'عرض رمز QR بملء الشاشة',reqAmt:'اطلب مبلغًا',optional:'(اختياري)',showQr:'عرض QR',getCode:'إنشاء رمز',
+codeAria:'الرمز {c}',digitsAria:'تم إدخال {k} من 8 أرقام',backRecv:'العودة إلى الاستلام',payCodeTitle:'رمز الدفع',
+codeExplain:'أعطِ هذا الرمز للشخص الذي سيدفع لك. يُدخله في محفظته ليرى طلبك.',expired:'انتهت صلاحية الرمز',expiresIn:'ينتهي خلال {t}',
+amount:'المبلغ',network:'الشبكة',anyAmtT:'أي مبلغ ({t})',waiting:'في انتظار المُرسِل…',copyCode:'نسخ الرمز',newCode:'رمز جديد',pay:'الدفع',youChoose:'أنت تحدد المبلغ',
+yourBal:'رصيدك',diffCode:'أدخل رمزًا آخر',payX:'ادفع {a} {t}',contAmt:'المتابعة إلى المبلغ',finding:'جارٍ البحث عن الطلب…',xOf8:'{k} من 8',
+typeKb:'يمكنك أيضًا الكتابة من لوحة المفاتيح',backSend:'العودة إلى الإرسال',enterCodeFrom:'أدخل الرمز المكوّن من 8 أرقام من الشخص الذي تدفع له.',recvOn:'استلام {t} على {n}',
+qrAria:'رمز QR للدفع بـ {t} على {n}',requesting:'تطلب {a} {t}',anyScan:'أي مبلغ · امسح للدفع',addrCopied:'تم نسخ العنوان',copyAddr:'نسخ العنوان',
+onlySend:'أرسل {t} على شبكة {n} فقط إلى هذا العنوان. قد تضيع العملات أو الشبكات الأخرى.',back:'رجوع',balance:'الرصيد',onNet:'على {n}',history:'السجل',received:'مستلَم',
+sent:'مُرسَل',pending:'قيد الانتظار',confirmed:'مؤكَّد',noAct:'لا يوجد نشاط لـ {t} على {n} بعد',txTitle:'المعاملة',backBal:'العودة إلى الرصيد',from:'من',date:'التاريخ',
+fee:'رسوم الشبكة',paidBySender:'يدفعها المُرسِل',method:'الطريقة',txId:'معرّف المعاملة',copyTxA:'نسخ معرّف المعاملة',viewOn:'عرض على {x}',arcExplorer:'مستكشف TestArc',
+m_code:'رمز من 8 أرقام',m_qr:'رمز QR',m_addr:'العنوان',justNow:'الآن',minAgo:'قبل {n} د',hAgo:'قبل {n} س',toastSent:'تم إرسال {a} {t} إلى {to}',codeCopied:'تم نسخ الرمز',
+explorerT:'يفتح مستكشف الكتل',scanned:'تم مسح العنوان',appearance:'المظهر',lightMode:'الوضع الفاتح',language:'اللغة',security:'الأمان',
+recovery:'طريقة الاسترداد',recoveryType:'مفتاح SSH · ed25519',exportKey:'تصدير مفتاح الاسترداد',exportSub:'مفتاح SSH يحل محل عبارة الـ 24 كلمة',selLang:'اختر اللغة',
+version:'نموذج أولي للمحفظة · v0.1',exTitle:'تصدير مفتاح الاسترداد',
+exWarn1:'مفتاح SSH هذا هو الطريقة الوحيدة لاستعادة محفظتك، ويحل محل عبارة الاسترداد المكوّنة من 24 كلمة.',
+exWarn2:'أي شخص يملك هذا المفتاح يمكنه نقل جميع أموالك. لا تشاركه أبدًا، ولا تلصقه في أي موقع، ولا ترسله إلى الدعم.',
+exAgree:'أفهم ذلك، ولا أحد يستطيع رؤية شاشتي',reveal:'عرض المفتاح',keyTitle:'المفتاح الخاص',fingerprint:'البصمة',download:'تنزيل',copyKey:'نسخ المفتاح',
+wipe:'مسح المحفظة من هذا الجهاز',wipeSub:'يزيل مفتاحك وجميع البيانات من هنا',wipeQ:'هل تريد مسح هذه المحفظة؟',wipeBody:'سيتم حذف مفتاحك وبيانات المحفظة من هذا الجهاز. إذا لم تصدّر مفتاح SSH، فلن تتمكن من استرداد أموالك.',wipeYes:'مسح المحفظة',wiped:'تم مسح المحفظة',setupT:'إعداد محفظتك',setupSub:'محفظتك محمية بمفتاح SSH بدلًا من عبارة من 24 كلمة.',createT:'إنشاء محفظة جديدة',createSub:'ينشئ مفتاح SSH جديدًا من نوع ed25519 على هذا الجهاز',importT:'استيراد مفتاح SSH',importSub:'الصق مفتاحك الخاص الحالي أو ارفعه',generating:'جارٍ إنشاء مفتاحك…',newKeyT:'مفتاحك الجديد',savedChk:'لقد حفظت مفتاحي في مكان آمن',cont:'متابعة',upload:'رفع ملف المفتاح',importBtn:'استيراد المحفظة',badKey:'لا يبدو هذا مفتاحًا خاصًا من نوع OpenSSH.',restoring:'جارٍ استعادة محفظتك…',ready:'المحفظة جاهزة',restored:'تمت استعادة المحفظة',pasteLbl:'المفتاح الخاص',codeType:'نوع الرمز',step:'الخطوة {n} من 2',firstCode:'الرمز الأول',secondCode:'الرمز الثاني',g1Explain:'شارك الرمز الأول. يظهر الرمز الثاني بعد أن يُدخله المُرسِل.',g2Explain:'تم إدخال الرمز الأول. شارك الآن الرمز الثاني لإكمال الطلب.',g1Wait:'في انتظار إدخال الرمز 1…',g2Wait:'في انتظار إدخال الرمز 2…',g1Done:'تم إدخال الرمز 1',checking:'جارٍ التحقق من الرمز…',gEnter1:'أدخل الرمز الأول المكوّن من 6 أرقام من الشخص الذي تدفع له.',gEnter2:'تم قبول الرمز الأول. أدخل الآن الرمز الثاني.',xOf6:'{k} من 6',digits6Aria:'تم إدخال {k} من 6 أرقام',startOver:'البدء من جديد',ppTitle:'هل تريد إضافة عبارة مرور؟',ppSub:'اختياري. تشتق عبارة المرور محفظة منفصلة من مفتاح SSH. المفتاح نفسه مع العبارة نفسها يعطيان دائمًا المحفظة نفسها.',mainW:'المحفظة الرئيسية',ppW:'محفظة بعبارة مرور',depth:'المستوى {n}',addPp:'إضافة محفظة بعبارة مرور',addSub:'إضافة محفظة فرعية في المستوى {n}',ppLbl:'عبارة المرور',ppConfirm:'تأكيد عبارة المرور',derive:'اشتقاق المحفظة',deriving:'جارٍ الاشتقاق…',ppMismatch:'عبارتا المرور غير متطابقتين',ppEmpty:'أدخل عبارة مرور',ppWarn:'لا يمكن استعادة عبارة المرور المنسية، وبدونها لا يمكن فتح تلك المحفظة.',skip:'تخطٍّ الآن',finish:'فتح المحفظة',maxDepth:'تم الوصول إلى أقصى مستوى',ppTitleI:'هل استخدمت عبارة مرور؟',ppSubI:'إذا أنشأت محافظ بعبارات مرور باستخدام هذا المفتاح، فأدخل العبارات نفسها لفتحها مجددًا. وإلا فتخطَّ هذه الخطوة.',faucetT:'طلب أموال تجريبية',faucetSub:'{a} {t} كل 24 ساعة',faucetBtn:'طلب',faucetNext:'الطلب التالي بعد {t}',faucetGot:'تم استلام {a} {t} من الصنبور',m_faucet:'الصنبور',ethExplorer:'مستكشف TestEthereum',payCodeBtn:'رمز الدفع',showKey:'عرض المفتاح',hideKeyShort:'إخفاء المفتاح',keyCopied:'تم نسخ المفتاح',saved:'تم الحفظ باسم {f}',hideKey:'تم',storeTip:'احفظه دون اتصال بالإنترنت، مثل قرص مشفّر أو مدير كلمات مرور.'},
+
+ja:{name:'日本語',
+send:'送金',receive:'受取',settings:'設定',mode:'モード',to:'宛先',toPh:'アドレスまたはENSを貼り付け',clearTo:'宛先をクリア',scanQr:'QRコードをスキャン',on:'・',
+curA:'通貨: {t}。変更',netA:'ネットワーク: {n}。変更',balanceAmt:'残高 {a} {t}',max:'最大',clear:'クリア',looking:'QRコードを探しています…',cancel:'キャンセル',
+closeScanner:'スキャナーを閉じる',close:'閉じる',selCur:'通貨を選択',selNet:'ネットワークを選択',balOn:'{n} の残高',yourOnEach:'各ネットワークの {t}',
+usdcFull:'USドルコイン',eurcFull:'ユーロコイン',feeArc:'手数料は TestUSDC で支払い',feeEth:'手数料は TestETH で支払い',amountKp:'金額キーパッド',codeKp:'コードキーパッド',del:'削除',
+addWho:'送金先を入力',checkAddr:'アドレスを確認してください',notEnough:'{n} の {t} が不足しています',enterAmt:'金額を入力',sendX:'{a} {t} を送金',payCode:'コードで支払う',code:'コード',
+yourAddr:'あなたの {n} アドレス',copied:'コピー済み',copy:'コピー',showQrFull:'QRコードを全画面表示',reqAmt:'金額を請求',optional:'（任意）',showQr:'QRを表示',getCode:'コードを発行',
+codeAria:'コード {c}',digitsAria:'8桁中 {k} 桁入力済み',backRecv:'受取に戻る',payCodeTitle:'支払いコード',
+codeExplain:'支払う相手にこのコードを伝えてください。相手がウォレットに入力すると、あなたの請求が表示されます。',expired:'コードの有効期限が切れました',expiresIn:'残り {t}',
+amount:'金額',network:'ネットワーク',anyAmtT:'金額指定なし（{t}）',waiting:'送金者を待っています…',copyCode:'コードをコピー',newCode:'新しいコード',pay:'支払い',youChoose:'金額はあなたが決めます',
+yourBal:'あなたの残高',diffCode:'別のコードを入力',payX:'{a} {t} を支払う',contAmt:'金額の入力へ',finding:'請求を検索しています…',xOf8:'{k} / 8',
+typeKb:'キーボードでも入力できます',backSend:'送金に戻る',enterCodeFrom:'支払う相手から受け取った8桁のコードを入力してください。',recvOn:'{n} で {t} を受け取る',
+qrAria:'{n} の {t} で支払うためのQRコード',requesting:'{a} {t} を請求中',anyScan:'金額指定なし · スキャンして支払い',addrCopied:'アドレスをコピーしました',copyAddr:'アドレスをコピー',
+onlySend:'このアドレスには {n} の {t} のみ送ってください。他のトークンやネットワークで送ると失われる可能性があります。',back:'戻る',balance:'残高',onNet:'{n}',history:'履歴',received:'受取',
+sent:'送金',pending:'処理中',confirmed:'完了',noAct:'{n} の {t} の取引はまだありません',txTitle:'取引の詳細',backBal:'残高に戻る',from:'送金元',date:'日時',
+fee:'ネットワーク手数料',paidBySender:'送金者が負担',method:'方法',txId:'取引ID',copyTxA:'取引IDをコピー',viewOn:'{x} で見る',arcExplorer:'TestArc エクスプローラー',
+m_code:'8桁コード',m_qr:'QRコード',m_addr:'アドレス',justNow:'たった今',minAgo:'{n}分前',hAgo:'{n}時間前',toastSent:'{to} に {a} {t} を送金しました',codeCopied:'コードをコピーしました',
+explorerT:'ブロックエクスプローラーを開きます',scanned:'アドレスを読み取りました',appearance:'表示',lightMode:'ライトモード',language:'言語',security:'セキュリティ',
+recovery:'リカバリー方法',recoveryType:'SSHキー · ed25519',exportKey:'リカバリーキーをエクスポート',exportSub:'24単語のフレーズの代わりにSSHキーを使います',selLang:'言語を選択',
+version:'ウォレット試作版 · v0.1',exTitle:'リカバリーキーのエクスポート',
+exWarn1:'このSSHキーはウォレットを復元する唯一の手段で、24単語のリカバリーフレーズの代わりになります。',
+exWarn2:'このキーを持つ人は誰でもあなたの資金をすべて移動できます。決して共有したり、ウェブサイトに貼り付けたり、サポートに送ったりしないでください。',
+exAgree:'理解しました。画面を見ている人はいません',reveal:'キーを表示',keyTitle:'秘密鍵',fingerprint:'フィンガープリント',download:'ダウンロード',copyKey:'キーをコピー',
+wipe:'このデバイスからウォレットを消去',wipeSub:'キーとすべてのデータをこのデバイスから削除します',wipeQ:'このウォレットを消去しますか？',wipeBody:'キーとウォレットのデータがこのデバイスから削除されます。SSHキーをエクスポートしていない場合、資金は復元できません。',wipeYes:'ウォレットを消去',wiped:'ウォレットを消去しました',setupT:'ウォレットのセットアップ',setupSub:'このウォレットは24単語のフレーズではなく、SSHキーで保護されます。',createT:'新しいウォレットを作成',createSub:'このデバイスで新しい ed25519 SSHキーを生成します',importT:'SSHキーをインポート',importSub:'既存の秘密鍵を貼り付けるか、アップロードします',generating:'キーを生成しています…',newKeyT:'新しいキー',savedChk:'キーを安全な場所に保存しました',cont:'続ける',upload:'キーファイルをアップロード',importBtn:'ウォレットをインポート',badKey:'OpenSSH の秘密鍵ではないようです。',restoring:'ウォレットを復元しています…',ready:'ウォレットの準備ができました',restored:'ウォレットを復元しました',pasteLbl:'秘密鍵',codeType:'コードの種類',step:'ステップ {n} / 2',firstCode:'1つ目のコード',secondCode:'2つ目のコード',g1Explain:'1つ目のコードを伝えてください。送金者が入力すると2つ目のコードが表示されます。',g2Explain:'1つ目のコードが入力されました。2つ目のコードを伝えて請求を完了してください。',g1Wait:'送金者がコード1を入力するのを待っています…',g2Wait:'送金者がコード2を入力するのを待っています…',g1Done:'コード1が入力されました',checking:'コードを確認しています…',gEnter1:'支払う相手から受け取った1つ目の6桁のコードを入力してください。',gEnter2:'1つ目のコードが確認されました。2つ目のコードを入力してください。',xOf6:'{k} / 6',digits6Aria:'6桁中 {k} 桁入力済み',startOver:'やり直す',ppTitle:'パスフレーズを追加しますか？',ppSub:'任意です。パスフレーズを使うと、SSHキーから別のウォレットが派生します。同じキーと同じパスフレーズからは、常に同じウォレットが得られます。',mainW:'メインウォレット',ppW:'パスフレーズウォレット',depth:'階層 {n}',addPp:'パスフレーズウォレットを追加',addSub:'階層 {n} にサブウォレットを追加',ppLbl:'パスフレーズ',ppConfirm:'パスフレーズの確認',derive:'ウォレットを派生',deriving:'派生しています…',ppMismatch:'パスフレーズが一致しません',ppEmpty:'パスフレーズを入力してください',ppWarn:'忘れたパスフレーズは復元できません。パスフレーズがないと、そのウォレットは開けません。',skip:'今はスキップ',finish:'ウォレットを開く',maxDepth:'最大の階層に達しました',ppTitleI:'パスフレーズを使いましたか？',ppSubI:'このキーでパスフレーズウォレットを作成した場合は、同じパスフレーズを入力すると再び開けます。そうでなければスキップしてください。',faucetT:'テスト資金をリクエスト',faucetSub:'24時間ごとに {a} {t}',faucetBtn:'リクエスト',faucetNext:'次のリクエストまで {t}',faucetGot:'フォーセットから {a} {t} を受け取りました',m_faucet:'フォーセット',ethExplorer:'TestEthereum エクスプローラー',payCodeBtn:'支払いコード',showKey:'キーを表示',hideKeyShort:'キーを隠す',keyCopied:'キーをコピーしました',saved:'{f} として保存しました',hideKey:'完了',storeTip:'暗号化ドライブやパスワードマネージャーなど、オフラインで保管してください。'}
+};
+const LOC = { en:'en-US', ro:'ro-RO', ar:'ar-u-nu-latn', ja:'ja-JP' };
+function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(_) { return null; } }
+function t(k, v){ let s = (L[S.lang] && L[S.lang][k]) || L.en[k] || k; if (v) for (const x in v) s = s.split('{'+x+'}').join(v[x]); return s; }
+
+/* ================= data ================= */
+const ME0 = '0x7a3F9c21B8e4d05A6c1E2f90D3b4C8a17e5D2b9F';
+let ME = ME0;
+const BAL = { TestUSDC:{ TestArc:1240.5, TestEthereum:310 }, TestEURC:{ TestArc:85.2, TestEthereum:0 } };
+function hx(seed, n){ let h = '', x = seed * 2654435761 >>> 0; while (h.length < n){ x = (x * 1103515245 + 12345) >>> 0; h += (x >>> 8).toString(16).padStart(6,'0'); } return h.slice(0,n); }
+const NOW = Date.now(), H = 3600e3, D = 24*H;
+let TXN = 0;
+function mk(dir, tok, net, amt, cpSeed, ago, via, status){
+  TXN++;
+  return { id:'t'+TXN, dir, tok, net, amt:String(amt), cp:'0x'+hx(cpSeed,40).replace(/[a-f]/g,(c,i)=> i%3?c:c.toUpperCase()),
+    time:NOW-ago, via, status:status||'confirmed', hash:'0x'+hx(TXN*7919,64), fee: net==='TestArc' ? '0.01 TestUSDC' : '0.00041 TestETH' };
+}
+const TX0 = [
+  mk('in','TestUSDC','TestArc',500,11,2*H,'m_code'), mk('out','TestUSDC','TestArc',42.5,12,26*H,'m_qr'),
+  mk('in','TestUSDC','TestArc',800,13,3*D,'m_addr'), mk('out','TestUSDC','TestArc',17.5,14,6*D,'m_code'),
+  mk('in','TestUSDC','TestEthereum',310,21,4*D,'m_addr'), mk('out','TestUSDC','TestEthereum',90,22,9*D,'m_qr'),
+  mk('in','TestEURC','TestArc',100,31,30*H,'m_code'), mk('out','TestEURC','TestArc',14.8,32,5*D,'m_addr'),
+  mk('in','TestEURC','TestEthereum',60,41,12*D,'m_addr'), mk('out','TestEURC','TestEthereum',60,42,11*D,'m_addr')
+];
+function when(x){ const d = Date.now()-x; if (d < 60e3) return t('justNow'); if (d < H) return t('minAgo',{n:Math.floor(d/60e3)}); if (d < D) return t('hAgo',{n:Math.floor(d/H)});
+  return new Date(x).toLocaleDateString(LOC[S.lang],{month:'short',day:'numeric'}); }
+function full(x){ return new Date(x).toLocaleString(LOC[S.lang],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}); }
+function record(tok, net, amt, to, via){
+  const x = mk('out', tok, net, amt, 0, 0, via, 'pending'); x.cp = to; x.time = Date.now(); TX.push(x);
+  BAL[tok][net] = Math.round((BAL[tok][net] - parseFloat(amt))*100)/100;
+  setTimeout(() => { x.status = 'confirmed'; if (S.view==='tx' || S.view==='balance') render(); }, 6000);
+}
+const TX = TX0.slice();
+const BAL0 = JSON.parse(JSON.stringify(BAL));
+/* First run: start empty on the setup screen. Import restores the sample wallet above. */
+for (const k in BAL) for (const n in BAL[k]) BAL[k][n] = 0;
+TX.length = 0;
+const TOK = { TestUSDC:{ sym:'$', bg:'#2775CA', full:'usdcFull' }, TestEURC:{ sym:'€', bg:'#1B4F9C', full:'eurcFull' } };
+const CH  = { TestArc:{ mark:'A', bg:'#3A3F47', fee:'feeArc' }, TestEthereum:{ mark:'E', bg:'#627EEA', fee:'feeEth' } };
+
+/* Sample recovery key: random bytes in OpenSSH ed25519 layout, generated per session. Not a real key. */
+function b64(n){ const a = new Uint8Array(n); crypto.getRandomValues(a); let s = ''; a.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
+const KB = '-----BEGIN OPENSSH PRIVATE KEY-----', KE = '-----END OPENSSH PRIVATE KEY-----';
+let PRIV, DISP;
+function setKey(body){ PRIV = KB + '\n' + body.match(/.{1,70}/g).join('\n') + '\n' + KE; DISP = KB + '\n' + body.match(/.{1,46}/g).join('\n') + '\n' + KE; }
+function makeKey(){ setKey(('b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZWQyNTUxOQAAACA' + b64(270)).replace(/=+$/,'')); }
+makeKey();
+function randAddr(){ const a = new Uint8Array(20); crypto.getRandomValues(a); return '0x' + Array.from(a, x => x.toString(16).padStart(2,'0')).join('').replace(/[a-f]/g,(c,i)=> i%3?c:c.toUpperCase()); }
+const KEY_FILE = 'wallet_recovery_ed25519';
+
+const S = { view:'setup', from:'send', tok:'TestUSDC', net:'TestArc', sendAmt:'', reqAmt:'',
+  to:'', copied:false, toast:'', sheet:null,
+  code:'', codeExp:0, codeReq:null, entry:'', found:null, loading:false,
+  theme: store('wp_theme') === 'light' ? 'light' : 'dark', lang: L[store('wp_lang')] ? store('wp_lang') : 'en',
+  agree:false, revealed:false, setFrom:'send', cmode:'regby', glue:null, g1:'', gPhase:1 };
+
+const app = document.getElementById('app');
+app.addEventListener('scroll', () => { app.scrollTop = 0; });
+function applyPrefs(){ app.dataset.theme = S.theme; app.lang = S.lang; app.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; }
+
+/* first 5 … middle 5 … last 5 */
+function fmtAddr(a){ if (!a || a.length < 18) return a || ''; const m = Math.floor(a.length/2); return a.slice(0,5) + '…' + a.slice(m-2, m+3) + '…' + a.slice(-5); }
+function validTo(a){ return /^0x[0-9a-fA-F]{40}$/.test(a) || /^[a-z0-9-]+\.eth$/i.test(a); }
+function money(n){ return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function showAmt(s){ if(!s) return '0'; const [i,d] = s.split('.'); const g = Number(i||'0').toLocaleString('en-US'); return d !== undefined ? g + '.' + d : g; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const A = s => `<bdi class="mono">${s}</bdi>`;
+
+const I = {
+  x:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>',
+  scan:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11M4.5 8h7"/></svg>',
+  qr:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><path d="M9.5 9.5h2v2h-2zM12.5 12.5h2v2h-2zM12.5 9.5h2M9.5 12.5v2" stroke-linecap="round"/></svg>',
+  copy:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="9" height="9" rx="2"/><path d="M10 4V2.5A1.5 1.5 0 0 0 8.5 1h-6A1.5 1.5 0 0 0 1 2.5v6A1.5 1.5 0 0 0 2.5 10H4"/></svg>',
+  check:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7"/></svg>',
+  chev:'<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="color:var(--mu)"><path d="M2 3.5l3 3 3-3"/></svg>',
+  right:'<svg class="rtlflip" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--mu);flex:none"><path d="M4.5 2l4 4-4 4"/></svg>',
+  gear:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  pad:'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.5"/><circle cx="8" cy="3" r="1.5"/><circle cx="13" cy="3" r="1.5"/><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/><circle cx="3" cy="13" r="1.5"/><circle cx="8" cy="13" r="1.5"/><circle cx="13" cy="13" r="1.5"/></svg>',
+  back:'<svg class="rtlflip" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L4 7l5 5"/></svg>',
+  del:'<svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 1h13v14H7L1 8z"/><path d="M11 5l6 6M17 5l-6 6"/></svg>',
+  warn:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--warn)"><circle cx="7" cy="7" r="6"/><path d="M7 4v3.5M7 10h.01"/></svg>',
+  up:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12V2M3 6l4-4 4 4"/></svg>',
+  down:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2v10M3 8l4 4 4-4"/></svg>',
+  sun:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></svg>',
+  globe:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4.2 2.8 6.5S10 12.5 8 14.5C6 12.5 5.2 10.3 5.2 8S6 3.5 8 1.5z"/></svg>',
+  key:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="11" r="3"/><path d="M7.2 8.8L14 2M11.5 4.5l2 2M10 6l1.5 1.5"/></svg>',
+  shield:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.8-5.5 6.8-3.2-1-5.5-3.5-5.5-6.8V3.5z"/><path d="M5.8 8l1.6 1.6L10.5 6.5" stroke-linecap="round"/></svg>',
+  drop:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8C8 1.8 3.5 6.6 3.5 9.7a4.5 4.5 0 0 0 9 0C12.5 6.6 8 1.8 8 1.8z"/></svg>',
+  wallet:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h8.5v2.5"/><rect x="2" y="5" width="12" height="8.5" rx="1.5"/><path d="M10.5 9.25h1.5" stroke-linecap="round"/></svg>',
+  trash:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.8v4.2M9.2 6.8v4.2"/></svg>',
+  plus:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+  eye:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 8s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.2"/></svg>',
+  eyeoff:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l12 12M6.5 3.3A7 7 0 0 1 8 3c4.4 0 7 5 7 5a12 12 0 0 1-2 2.6M4.2 4.7C2.3 6 1 8 1 8s2.6 5 7 5a6.6 6.6 0 0 0 3.2-.8M6.6 6.6a2.2 2.2 0 0 0 2.8 2.8"/></svg>',
+  dl:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.5v8M3.5 6.5L7 10l3.5-3.5M2 12.5h10"/></svg>'
+};
+
+function seg(active){
+  return `<div style="display:flex;gap:8px;flex:none"><div class="seg" role="tablist" aria-label="${t('mode')}" style="flex:1">
+    <button role="tab" aria-selected="${active==='send'}" data-go="send">${t('send')}</button>
+    <button role="tab" aria-selected="${active==='receive'}" data-go="receive">${t('receive')}</button></div>
+    <button class="ibtn" data-act="settings" aria-label="${t('settings')}" style="background:var(--s1);color:var(--mu)">${I.gear}</button></div>`;
+}
+function selectors(){
+  const T = TOK[S.tok], C = CH[S.net];
+  return `<div class="row" style="justify-content:center">
+    <button class="chip" data-sheet="tok" aria-haspopup="dialog" aria-label="${t('curA',{t:S.tok})}"><span class="dot" style="background:${T.bg}">${T.sym}</span>${S.tok} ${I.chev}</button>
+    <span class="small" style="font-size:13px">${t('on')}</span>
+    <button class="chip" data-sheet="net" aria-haspopup="dialog" aria-label="${t('netA',{n:S.net})}"><span class="dot" style="background:${C.bg}">${C.mark}</span>${S.net} ${I.chev}</button>
+  </div>`;
+}
+function assetRow(){
+  return `${selectors()}
+    <div class="balbox">
+      <button class="balbtn" data-go="balance" aria-label="${t('balanceAmt',{a:money(BAL[S.tok][S.net]),t:S.tok})}">
+        <span class="wic">${I.wallet}</span>
+        <span class="bt"><span class="bl">${t('balance')} · ${S.net}</span><span class="bv"><bdi class="mono">${money(BAL[S.tok][S.net])}</bdi> ${S.tok}</span></span>
+        ${I.right}
+      </button>
+      ${S.view==='send' ? `<button class="max" data-act="max">${t('max')}</button>` : ''}<button class="max clr" data-act="clearamt" ${(S.view==='send'?S.sendAmt:S.reqAmt)?'':'disabled'}>${t('clear')}</button>
+    </div>`;
+}
+function vScan(){
+  return `<div class="scanner" role="dialog" aria-modal="true" aria-label="${t('scanQr')}">
+    <div class="head" style="height:36px"><h1>${t('scanQr')}</h1><button class="back" data-act="cancelscan" aria-label="${t('closeScanner')}">${I.x}</button></div>
+    <div class="finder"><span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span><span class="sweep"></span></div>
+    <p class="small" style="margin:0;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px"><span class="pulse"></span>${t('looking')}</p>
+    <button class="primary secondary" data-act="cancelscan" style="margin-top:auto">${t('cancel')}</button>
+  </div>`;
+}
+function vSheet(){
+  let title, sub, opts;
+  if (S.sheet === 'tok'){
+    title = t('selCur'); sub = t('balOn',{n:S.net});
+    opts = ['TestUSDC','TestEURC'].map(x => `<button class="opt" aria-pressed="${S.tok===x}" data-tok="${x}">
+        <span class="big" style="background:${TOK[x].bg}">${TOK[x].sym}</span>
+        <span class="mid"><span style="font-size:14px;font-weight:600">${x}</span><span class="small">${t(TOK[x].full)}</span></span>
+        <span class="mono" style="font-size:13px;color:${BAL[x][S.net]?'var(--tx)':'var(--dim)'}">${money(BAL[x][S.net])}</span><span class="radio"></span></button>`).join('');
+  } else if (S.sheet === 'net'){
+    title = t('selNet'); sub = t('yourOnEach',{t:S.tok});
+    opts = ['TestArc','TestEthereum'].map(n => `<button class="opt" aria-pressed="${S.net===n}" data-net="${n}">
+        <span class="big sq" style="background:${CH[n].bg}">${CH[n].mark}</span>
+        <span class="mid"><span style="font-size:14px;font-weight:600">${n}</span><span class="small">${t(CH[n].fee)}</span></span>
+        <span class="mono" style="font-size:13px;color:${BAL[S.tok][n]?'var(--tx)':'var(--dim)'}">${money(BAL[S.tok][n])}</span><span class="radio"></span></button>`).join('');
+  } else {
+    title = t('selLang'); sub = '';
+    const en = { en:'English', ro:'Romanian', ar:'Arabic', ja:'Japanese' };
+    opts = Object.keys(L).map(k => `<button class="opt" aria-pressed="${S.lang===k}" data-lang="${k}" style="height:54px">
+        <span class="mid"><span lang="${k}" style="font-size:14px;font-weight:600">${L[k].name}</span><span class="small">${en[k]}</span></span><span class="radio"></span></button>`).join('');
+  }
+  return `<button class="scrim" data-act="closesheet" aria-label="${t('close')}" tabindex="-1"></button>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="head" style="height:32px"><h1 id="sheet-t">${title}</h1>
+        <button class="back" data-act="closesheet" aria-label="${t('close')}">${I.x}</button></div>
+      ${sub ? `<p class="small" style="margin:0 0 4px">${sub}</p>` : ''}
+      ${opts}
+    </div>`;
+}
+function keypad(code){
+  const ks = ['1','2','3','4','5','6','7','8','9', code?'':'.','0','del'];
+  return `<div class="keypad" role="group" aria-label="${t(code?'codeKp':'amountKp')}">${ks.map(k => k==='' ? '<span></span>' :
+    `<button data-${code?'ckey':'key'}="${k}" aria-label="${k==='del'?t('del'):k}">${k==='del'?I.del:k}</button>`).join('')}</div>`;
+}
+
+/* ---------- send / receive ---------- */
+function sendBtnState(){
+  const n = parseFloat(S.sendAmt || '0'), bal = BAL[S.tok][S.net];
+  if (!S.to.trim()) return { dis:true, label:t('addWho') };
+  if (!validTo(S.to.trim())) return { dis:true, label:t('checkAddr') };
+  if (n > bal) return { dis:true, label:t('notEnough',{t:S.tok,n:S.net}) };
+  if (!(n > 0)) return { dis:true, label:t('enterAmt') };
+  return { dis:false, label:t('sendX',{a:showAmt(S.sendAmt),t:S.tok}) };
+}
+function vSend(){
+  const b = sendBtnState(), n = parseFloat(S.sendAmt||'0'), over = n > BAL[S.tok][S.net];
+  return `<div class="screen">${seg('send')}
+    <label class="bar ${S.hit?'hit':''}" for="to">
+      <span class="lbl">${t('to')}</span>
+      <input id="to" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${t('toPh')}" value="${esc(fmtAddr(S.to))}">
+      <button class="ibtn muted" data-act="clear" aria-label="${t('clearTo')}">${I.x}</button>
+      <button class="ibtn" data-act="scan" aria-label="${t('scanQr')}">${I.scan}</button>
+    </label>
+    <div style="flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 0 2px">
+      <div class="amount"><span class="n" style="color:${over?'var(--err)':n>0?'var(--tx)':'var(--zero)'}">${showAmt(S.sendAmt)}</span><span class="u">${S.tok}</span></div>
+      ${assetRow()}
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;min-height:0">${keypad()}</div>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="primary secondary" data-act="redeem" style="flex:none;padding:0 16px">${t('payCodeBtn')}</button>
+      <button class="primary" id="sendbtn" data-act="send" style="flex:1" ${b.dis?'disabled':''}>${b.label}</button>
+    </div>
+  </div>`;
+}
+function vReceive(){
+  const n = parseFloat(S.reqAmt||'0');
+  return `<div class="screen">${seg('receive')}
+    <div class="addr">
+      <span class="t"><span class="small">${t('yourAddr',{n:S.net})}</span><span class="mono" style="font-size:14px;font-weight:500">${fmtAddr(ME)}</span></span>
+      <button class="copy ${S.copied?'done':''}" data-act="copy">${S.copied?I.check+t('copied'):I.copy+t('copy')}</button>
+      <button class="ibtn" data-act="qr" aria-label="${t('showQrFull')}">${I.qr}</button>
+    </div>
+    <div style="flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 0 2px">
+      <div class="small" style="text-align:center">${t('reqAmt')} <span style="color:var(--dim)">${t('optional')}</span></div>
+      <div class="amount"><span class="n" style="color:${n>0?'var(--tx)':'var(--zero)'}">${showAmt(S.reqAmt)}</span><span class="u">${S.tok}</span></div>
+      ${assetRow()}
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;min-height:0">${keypad()}</div>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="primary" data-act="qr" style="flex:1">${I.qr} ${t('showQr')}</button>
+      <button class="primary secondary" data-act="gencode" style="flex:1">${I.pad} ${t('getCode')}</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- payment codes: ReGBY (one 8-digit code) and GlueCodes (two 6-digit codes, two phases) ---------- */
+const PAIR = ['255,107,94','79,209,139','91,155,255','245,200,76']; /* red, green, blue, yellow */
+const CODE_TTL = 60;
+function rnd(n){ let c = ''; const a = new Uint32Array(n); crypto.getRandomValues(a); a.forEach(x => c += x % 10); return c; }
+function codePairs(code){
+  return `<div class="code" aria-label="${t('codeAria',{c:code.split('').join(' ')})}">${Array.from({length:code.length/2},(_,i) =>
+    `<span class="pw" style="--c:${PAIR[i]}" aria-hidden="true"><span class="pair">${code.substr(i*2,2)}</span><span class="pbar"></span></span>`).join('')}</div>`;
+}
+function codeCells(entry, len){
+  const slot = k => `<span class="slot ${k===entry.length?'cur':''}">${entry[k]===undefined?'':entry[k]}</span>`;
+  const cells = Array.from({length:len/2},(_,i) => { const act = Math.floor(entry.length/2)===i;
+    return `<span class="pw" style="--c:${PAIR[i]}"><span class="cpair ${act?'act':''}">${slot(i*2)}<span class="dash"></span>${slot(i*2+1)}</span><span class="pbar"></span></span>`; }).join('');
+  return `<div class="cells" role="status" aria-label="${t(len===6?'digits6Aria':'digitsAria',{k:entry.length})}">${cells}</div>`;
+}
+function modeTabs(){
+  return `<div class="seg" role="tablist" aria-label="${t('codeType')}">
+    <button role="tab" aria-selected="${S.cmode==='regby'}" data-cmode="regby">ReGBY</button>
+    <button role="tab" aria-selected="${S.cmode==='glue'}" data-cmode="glue">GlueCodes</button></div>`;
+}
+function steps(phase, done1){
+  return `<div class="steps">
+    <span class="st ${phase>1||done1?'done':'cur'}">${phase>1||done1?I.check:''}${t('step',{n:1})} · ${t('firstCode')}</span>
+    <span class="st ${phase>1?'cur':''}">${t('step',{n:2})} · ${t('secondCode')}</span></div>`;
+}
+function curExp(){ return S.cmode==='glue' ? (S.glue ? S.glue.exp : 0) : S.codeExp; }
+function left(){ return Math.max(0, Math.ceil((curExp() - Date.now())/1000)); }
+function mmss(x){ return Math.floor(x/60) + ':' + String(x%60).padStart(2,'0'); }
+function reqNow(){ return { tok:S.tok, net:S.net, amt:S.reqAmt && parseFloat(S.reqAmt)>0 ? S.reqAmt : '', to:ME }; }
+function newCode(){ S.code = rnd(8); S.codeExp = Date.now() + CODE_TTL*1000; S.codeReq = reqNow(); }
+function newGlue(){
+  clearTimeout(S.glueT);
+  S.glue = { c1:rnd(6), c2:'', phase:1, exp:Date.now() + CODE_TTL*1000, req:reqNow() };
+  /* Simulation: pretend the sender enters code 1 after 5 seconds, which releases code 2. */
+  S.glueT = setTimeout(() => {
+    if (!S.glue || S.glue.phase !== 1) return;
+    S.glue.done1 = true; if (S.view==='code') render();
+    S.glueT = setTimeout(() => {
+      S.glue.c2 = rnd(6); S.glue.phase = 2; S.glue.exp = Date.now() + CODE_TTL*1000;
+      if (S.view==='code') render();
+    }, 700);
+  }, 5000);
+}
+function genForMode(){ if (S.cmode==='glue') newGlue(); else newCode(); }
+function timerBlock(code){
+  const x = left(), exp = x === 0, e = curExp();
+  return `<div class="codecard ${exp?'expired':''}">
+      ${codePairs(code)}
+      <div class="ttl"><span style="animation-duration:${CODE_TTL}s;animation-delay:-${(CODE_TTL*1000 - (e - Date.now()))/1000}s"></span></div>
+      <span class="small" id="ttltext">${exp ? t('expired') : t('expiresIn',{t:mmss(x)})}</span>
+    </div>`;
+}
+function reqSummary(r){
+  return `<dl class="summary tight">
+      <div><dt>${t('amount')}</dt><dd>${r.amt ? showAmt(r.amt)+' '+r.tok : t('anyAmtT',{t:r.tok})}</dd></div>
+      <div><dt>${t('network')}</dt><dd>${r.net}</dd></div>
+      <div><dt>${t('to')}</dt><dd class="mono">${fmtAddr(r.to)}</dd></div>
+    </dl>`;
+}
+function vCode(){
+  const head = `<div class="head"><button class="back" data-go="receive" aria-label="${t('backRecv')}">${I.back}</button><h1>${t('payCodeTitle')}</h1></div>`;
+  const exp = left() === 0;
+  if (S.cmode === 'glue'){
+    const g = S.glue, p2 = g.phase === 2;
+    return `<div class="screen" style="gap:10px">${head}${modeTabs()}
+      ${steps(g.phase, g.done1)}
+      <p class="small" style="margin:0;text-align:center;line-height:17px">${t(p2?'g2Explain':'g1Explain')}</p>
+      ${timerBlock(p2 ? g.c2 : g.c1)}
+      ${reqSummary(g.req)}
+      <div class="small" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:16px">${exp ? '' : g.done1 && !p2 ? I.check+' '+t('g1Done') : '<span class="pulse"></span>'+t(p2?'g2Wait':'g1Wait')}</div>
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <button class="primary secondary" data-act="copycode" style="flex:1" ${exp?'disabled':''}>${I.copy} ${t('copyCode')}</button>
+        <button class="primary ${exp?'':'secondary'}" data-act="gencode" style="flex:1">${t('startOver')}</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="screen" style="gap:10px">${head}${modeTabs()}
+    <p class="small" style="margin:0;text-align:center;line-height:17px">${t('codeExplain')}</p>
+    ${timerBlock(S.code)}
+    ${reqSummary(S.codeReq)}
+    <div class="small" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:16px">${exp ? '' : '<span class="pulse"></span>'+t('waiting')}</div>
+    <div style="display:flex;gap:8px;margin-top:auto">
+      <button class="primary secondary" data-act="copycode" style="flex:1" ${exp?'disabled':''}>${I.copy} ${t('copyCode')}</button>
+      <button class="primary ${exp?'':'secondary'}" data-act="gencode" style="flex:1">${t('newCode')}</button>
+    </div>
+  </div>`;
+}
+const SAMPLE_REQ = { tok:'TestEURC', net:'TestArc', amt:'12.5', to:'0x5C2d8E4a91B07f3c6D2e8A1b4F9c07E3d6B1a8C4' };
+function lookup(){
+  if (S.cmode === 'glue'){
+    const g = S.glue;
+    if (g && g.phase === 2 && S.g1 === g.c1 && S.entry === g.c2 && left() > 0) return g.req;
+    return SAMPLE_REQ; /* demo: any other codes resolve to a sample request */
+  }
+  if (S.codeReq && S.entry === S.code && S.codeExp > Date.now()) return S.codeReq;
+  return SAMPLE_REQ;
+}
+function resetRedeem(){ S.entry=''; S.g1=''; S.gPhase=1; S.found=null; S.loading=false; }
+function vRedeem(){
+  const glue = S.cmode === 'glue', len = glue ? 6 : 8, f = S.found;
+  let body;
+  if (f){
+    const n = parseFloat(f.amt||'0'), bal = BAL[f.tok][f.net], short = n > bal;
+    body = `<dl class="summary">
+        <div><dt>${t('pay')}</dt><dd style="font-size:18px">${f.amt ? showAmt(f.amt)+' '+f.tok : t('youChoose')}</dd></div>
+        <div><dt>${t('network')}</dt><dd>${f.net}</dd></div>
+        <div><dt>${t('to')}</dt><dd class="mono">${fmtAddr(f.to)}</dd></div>
+        <div><dt>${t('yourBal')}</dt><dd style="color:${short?'var(--err)':'var(--tx)'}">${money(bal)} ${f.tok}</dd></div>
+      </dl>
+      <div style="flex:1"></div>
+      <button class="linkbtn" data-act="editcode" style="align-self:center;font-size:13px">${t('diffCode')}</button>
+      <button class="primary" data-act="paycode" ${short?'disabled':''}>${short ? t('notEnough',{t:f.tok,n:f.net}) : f.amt ? t('payX',{a:showAmt(f.amt),t:f.tok}) : t('contAmt')}</button>`;
+  } else {
+    const status = S.loading ? '<span class="pulse"></span>' + t(glue && S.gPhase===1 ? 'checking' : 'finding')
+      : S.entry.length ? t(glue?'xOf6':'xOf8',{k:S.entry.length}) : t('typeKb');
+    body = `${codeCells(S.entry, len)}
+      <div class="small" style="text-align:center;height:18px;display:flex;align-items:center;justify-content:center;gap:8px">${status}</div>
+      <div style="flex:1;display:flex;flex-direction:column;min-height:0">${keypad(true)}</div>`;
+  }
+  const intro = glue ? t(S.gPhase===2 ? 'gEnter2' : 'gEnter1') : t('enterCodeFrom');
+  return `<div class="screen" style="gap:10px">
+    <div class="head"><button class="back" data-act="exitredeem" aria-label="${t('backSend')}">${I.back}</button><h1>${t('payCode')}</h1></div>
+    ${f ? '' : modeTabs()}
+    ${glue && !f ? steps(S.gPhase, false) : ''}
+    ${f ? '' : `<p class="small" style="margin:0;text-align:center;line-height:17px">${intro}</p>`}
+    ${body}
+  </div>`;
+}
+function pressCode(k){
+  if (S.found || S.loading) return;
+  const len = S.cmode === 'glue' ? 6 : 8;
+  if (k === 'del') S.entry = S.entry.slice(0,-1);
+  else if (S.entry.length < len) S.entry += k;
+  if (S.entry.length === len){
+    S.loading = true; render();
+    if (S.cmode === 'glue' && S.gPhase === 1){
+      setTimeout(() => { S.g1 = S.entry; S.entry = ''; S.gPhase = 2; S.loading = false; render(); }, 700);
+    } else {
+      setTimeout(() => { S.found = lookup(); S.loading = false; render(); }, 700);
+    }
+    return;
+  }
+  render();
+}
+
+/* ---------- QR ---------- */
+function qrPayload(){
+  /* Prototype payload. Swap for the wallet's real payment URI (e.g. EIP-681 with token contract + chain id). */
+  let p = `${ME}?token=${S.tok}&chain=${S.net}`;
+  const n = parseFloat(S.reqAmt||'0'); if (n > 0) p += `&amount=${S.reqAmt}`;
+  return p;
+}
+function qrSvg(text){
+  try { const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize:4, margin:0, scalable:true }); }
+  catch(e){ return '<p style="color:#16181C;font-size:12px">QR unavailable</p>'; }
+}
+function vQR(){
+  const n = parseFloat(S.reqAmt||'0');
+  return `<div class="screen" style="gap:12px">
+    <div class="head"><button class="back" data-go="receive" aria-label="${t('backRecv')}">${I.back}</button><h1>${t('recvOn',{t:S.tok,n:S.net})}</h1></div>
+    <div class="qrcard" role="img" aria-label="${t('qrAria',{t:S.tok,n:S.net})}">${qrSvg(qrPayload())}</div>
+    <div style="text-align:center;font-size:${n>0?'20px':'13px'};font-weight:${n>0?600:400};color:${n>0?'var(--ac-tx)':'var(--mu)'}">${n>0?t('requesting',{a:showAmt(S.reqAmt),t:S.tok}):t('anyScan')}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+      <span class="small">${t('yourAddr',{n:S.net})}</span>
+      <div class="oneaddr">${fmtAddr(ME)}</div>
+    </div>
+    <button class="primary ${S.copied?'':'secondary'}" data-act="copy" style="margin-top:auto">${S.copied?I.check+' '+t('addrCopied'):I.copy+' '+t('copyAddr')}</button>
+    <p class="warn">${I.warn}<span>${t('onlySend',{t:S.tok,n:S.net})}</span></p>
+  </div>`;
+}
+
+/* ---------- balance + transactions ---------- */
+/* ---------- testnet faucet: shows a 24 h cooldown, which runs out in 10 s for the demo ---------- */
+const FAUCET_AMT = 100, FAUCET_REAL = 10e3, FAUCET_SHOWN = 24*3600;
+const FAUCET_ADDR = '0xFA0c3E7d1B9a24C6e58F0b3D7a91C2e4B6d8F0aE';
+function fkey(){ return S.tok + '|' + S.net; }
+function fLeft(){ const e = (S.faucet||{})[fkey()] || 0; return Math.max(0, e - Date.now()); }
+function hms(sec){ sec = Math.ceil(sec); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return [h,m,x].map(v => String(v).padStart(2,'0')).join(':'); }
+function faucetCard(){
+  const ms = fLeft(), cool = ms > 0;
+  return `<div class="faucet">
+      <span class="sico" style="background:rgba(200,241,105,.16);color:var(--ac-tx)">${I.drop}</span>
+      <span class="mid"><span class="ttl1">${t('faucetT')}</span>
+        <span class="small" id="fct">${cool ? t('faucetNext',{t:hms(ms/FAUCET_REAL*FAUCET_SHOWN)}) : t('faucetSub',{a:FAUCET_AMT,t:S.tok,n:S.net})}</span></span>
+      <button class="primary ${cool?'secondary':''}" data-act="faucet" style="flex:none;height:36px;padding:0 14px;font-size:13px;border-radius:10px" ${cool?'disabled':''}>${cool ? I.check : t('faucetBtn')}</button>
+      ${cool ? `<span class="fbar"><span style="animation-duration:${FAUCET_REAL/1000}s;animation-delay:-${(FAUCET_REAL-ms)/1000}s"></span></span>` : ''}
+    </div>`;
+}
+function fund(){
+  if (fLeft() > 0) return;
+  S.faucet = S.faucet || {}; S.faucet[fkey()] = Date.now() + FAUCET_REAL;
+  const x = mk('in', S.tok, S.net, FAUCET_AMT, 0, 0, 'm_faucet', 'pending'); x.cp = FAUCET_ADDR; x.time = Date.now(); TX.push(x);
+  BAL[S.tok][S.net] = Math.round((BAL[S.tok][S.net] + FAUCET_AMT)*100)/100;
+  setTimeout(() => { x.status = 'confirmed'; if (S.view==='tx' || S.view==='balance') render(); }, 4000);
+  flash(t('faucetGot',{a:FAUCET_AMT,t:S.tok}));
+}
+function vBalance(){
+  const list = TX.filter(x => x.tok===S.tok && x.net===S.net).sort((a,b) => b.time-a.time);
+  return `<div class="screen" style="gap:12px">
+    <div class="head"><button class="back" data-go="${S.from}" aria-label="${t('back')}">${I.back}</button><h1>${t('balance')}</h1></div>
+    ${selectors()}
+    <div style="text-align:center;flex:none;padding:6px 0 4px">
+      <div class="amount" style="height:46px"><span class="n" style="font-size:38px">${money(BAL[S.tok][S.net])}</span><span class="u">${S.tok}</span></div>
+      <div class="small">${t('onNet',{n:S.net})}</div>
+    </div>
+    ${faucetCard()}
+    <p class="legend">${t('history')}</p>
+    ${list.length ? `<ul class="list">${list.map(x => `<li><button data-tx="${x.id}">
+        <span class="txic ${x.dir}">${x.dir==='in'?I.down:I.up}</span>
+        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start">
+          <span style="font-size:14px;font-weight:600">${t(x.dir==='in'?'received':'sent')}${x.status==='pending'?' <span class="pend">'+t('pending')+'</span>':''}</span>
+          <span class="small mono" style="font-size:12px">${fmtAddr(x.cp)}</span></span>
+        <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+          <span class="mono" style="font-size:14px;font-weight:500;color:${x.dir==='in'?'var(--ac-tx)':'var(--tx)'}">${x.dir==='in'?'+':'−'}${money(+x.amt)}</span>
+          <span class="small" style="font-size:11px">${when(x.time)}</span></span>
+      </button></li>`).join('')}</ul>`
+      : `<div class="small" style="text-align:center;padding:24px 0">${t('noAct',{t:S.tok,n:S.net})}</div>`}
+  </div>`;
+}
+function vTx(){
+  const x = TX.find(y => y.id === S.txId); if (!x) return vBalance();
+  const inn = x.dir==='in', C = CH[x.net], pend = x.status==='pending';
+  return `<div class="screen" style="gap:12px">
+    <div class="head"><button class="back" data-go="balance" aria-label="${t('backBal')}">${I.back}</button><h1>${t('txTitle')}</h1></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none;padding:4px 0">
+      <span class="txic big ${x.dir}">${inn?I.down:I.up}</span>
+      <div class="amount" style="height:44px"><span class="n" style="font-size:34px;color:${inn?'var(--ac-tx)':'var(--tx)'}">${inn?'+':'−'}${money(+x.amt)}</span><span class="u">${x.tok}</span></div>
+      <span class="status ${pend?'p':''}">${pend?'<span class="pulse"></span>':I.check} ${t(inn?'received':'sent')} · ${t(x.status)}</span>
+    </div>
+    <dl class="summary">
+      <div><dt>${t(inn?'from':'to')}</dt><dd><span class="mono">${fmtAddr(x.cp)}</span> <button class="mini" data-copy="${x.cp}" aria-label="${t('copyAddr')}">${I.copy}</button></dd></div>
+      <div><dt>${t('date')}</dt><dd>${full(x.time)}</dd></div>
+      <div><dt>${t('network')}</dt><dd><span class="dot" style="background:${C.bg};width:18px;height:18px;font-size:9px">${C.mark}</span>${x.net}</dd></div>
+      <div><dt>${t('fee')}</dt><dd>${inn ? t('paidBySender') : `<bdi>${x.fee}</bdi>`}</dd></div>
+      <div><dt>${t('method')}</dt><dd>${t(x.via)}</dd></div>
+      <div><dt>${t('txId')}</dt><dd><span class="mono">${fmtAddr(x.hash)}</span> <button class="mini" data-copy="${x.hash}" aria-label="${t('copyTxA')}">${I.copy}</button></dd></div>
+    </dl>
+    <button class="primary secondary" data-act="explorer" style="margin-top:auto">${t('viewOn',{x:x.net==='TestEthereum'?t('ethExplorer'):t('arcExplorer')})}</button>
+  </div>`;
+}
+
+/* ---------- settings ---------- */
+function vSettings(){
+  return `<div class="screen" style="gap:8px">
+    <div class="head"><button class="back" data-go="${S.setFrom}" aria-label="${t('back')}">${I.back}</button><h1>${t('settings')}</h1></div>
+    <p class="legend" style="margin-top:8px">${t('appearance')}</p>
+    <button class="srow" role="switch" aria-checked="${S.theme==='light'}" data-act="theme">
+      <span class="sico">${I.sun}</span><span class="mid"><span class="ttl1">${t('lightMode')}</span></span>
+      <span class="switch" aria-hidden="true" aria-checked="${S.theme==='light'}"></span>
+    </button>
+    <p class="legend" style="margin-top:8px">${t('language')}</p>
+    <button class="srow" data-sheet="lang" aria-haspopup="dialog">
+      <span class="sico">${I.globe}</span><span class="mid"><span class="ttl1">${t('language')}</span></span>
+      <span class="small" style="font-size:13px">${L[S.lang].name}</span>${I.right}
+    </button>
+    <p class="legend" style="margin-top:8px">${t('security')}</p>
+    <button class="srow" data-act="export">
+      <span class="sico" style="color:var(--warn)">${I.key}</span><span class="mid"><span class="ttl1">${t('exportKey')}</span><span class="small">${t('exportSub')}</span></span>${I.right}
+    </button>
+    <button class="srow red" data-act="wipeask">
+      <span class="sico" style="color:var(--err)">${I.trash}</span><span class="mid"><span class="ttl1">${t('wipe')}</span><span class="small">${t('wipeSub')}</span></span>
+    </button>
+    <div class="small" style="margin-top:auto;text-align:center;color:var(--dim)">${t('version')}</div>
+  </div>`;
+}
+function keyBlock(){
+  return `<div class="keywrap">
+      <pre class="keybox ${S.shown?'':'blurred'}" aria-label="${t('keyTitle')}" ${S.shown?'':'aria-hidden="true"'}>${DISP}</pre>
+      ${S.shown ? '' : `<button class="keycover" data-act="showkey">${I.eye} ${t('showKey')}</button>`}
+    </div>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="primary secondary" data-act="showkey" style="flex:1;height:44px;font-size:14px">${S.shown?I.eyeoff+' '+t('hideKeyShort'):I.eye+' '+t('showKey')}</button>
+      <button class="primary secondary" data-act="dlkey" style="flex:1;height:44px;font-size:14px">${I.dl} ${t('download')}</button>
+    </div>`;
+}
+function vDialog(){
+  return `<button class="scrim" data-act="closedialog" aria-label="${t('cancel')}" tabindex="-1"></button>
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-b">
+      <span class="sico" style="width:44px;height:44px;border-radius:14px;color:var(--err);background:rgba(255,138,122,.12)">${I.trash.replace('width="16" height="16"','width="20" height="20"')}</span>
+      <h2 id="dlg-t">${t('wipeQ')}</h2>
+      <p id="dlg-b">${t('wipeBody')}</p>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="primary secondary" data-act="closedialog" style="flex:1;height:44px;font-size:14px">${t('cancel')}</button>
+        <button class="primary btn-danger" data-act="wipe" style="flex:1;height:44px;font-size:14px">${t('wipeYes')}</button>
+      </div>
+    </div>`;
+}
+function vSetup(){
+  return `<div class="screen" style="gap:12px">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:0 8px">
+      <span class="logo">${I.key.replace('width="16" height="16"','width="28" height="28"')}</span>
+      <h1 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-.3px">${t('setupT')}</h1>
+      <p class="small" style="margin:0;font-size:13px;line-height:19px">${t('setupSub')}</p>
+    </div>
+    <button class="srow big" data-act="create">
+      <span class="sico" style="background:var(--ac);color:var(--on-ac)">${I.plus}</span><span class="mid"><span class="ttl1">${t('createT')}</span><span class="small">${t('createSub')}</span></span>${I.right}
+    </button>
+    <button class="srow big" data-act="import">
+      <span class="sico">${I.dl}</span><span class="mid"><span class="ttl1">${t('importT')}</span><span class="small">${t('importSub')}</span></span>${I.right}
+    </button>
+    <div class="small" style="text-align:center;color:var(--dim);margin-top:4px">${t('version')}</div>
+  </div>`;
+}
+function vCreate(){
+  const head = `<div class="head"><button class="back" data-go="setup" aria-label="${t('back')}">${I.back}</button><h1>${t('newKeyT')}</h1></div>`;
+  if (S.gen) return `<div class="screen">${head}<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"><span class="spin"></span><span class="small" style="font-size:13px">${t('generating')}</span></div></div>`;
+  return `<div class="screen" style="gap:10px">${head}
+    ${keyBlock()}
+    <p class="warn">${I.warn}<span>${t('exWarn2')}</span></p>
+    <label class="agree"><input type="checkbox" data-saved ${S.saved?'checked':''}><span>${t('savedChk')}</span></label>
+    <button class="primary" data-act="finishcreate" id="finishbtn" ${S.saved?'':'disabled'}>${t('cont')}</button>
+  </div>`;
+}
+function vImport(){
+  const head = `<div class="head"><button class="back" data-go="setup" aria-label="${t('back')}">${I.back}</button><h1>${t('importT')}</h1></div>`;
+  if (S.restoring) return `<div class="screen">${head}<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"><span class="spin"></span><span class="small" style="font-size:13px">${t('restoring')}</span></div></div>`;
+  return `<div class="screen" style="gap:10px">${head}
+    <label for="imp" class="small">${t('pasteLbl')}</label>
+    <textarea id="imp" class="keybox imp ${S.impErr?'bad':''}" dir="ltr" spellcheck="false" autocomplete="off" placeholder="${KB}&#10;…&#10;${KE}">${esc(S.impText)}</textarea>
+    ${S.impErr ? `<p class="warn" style="color:var(--err)">${I.warn}<span>${t('badKey')}</span></p>` : ''}
+    <input type="file" id="impfile" hidden>
+    <button class="primary secondary" data-act="upload" style="height:44px;font-size:14px">${I.up} ${t('upload')}</button>
+    <button class="primary" data-act="doimport" id="impbtn" ${S.impText.trim()?'':'disabled'}>${t('importBtn')}</button>
+  </div>`;
+}
+/* ---------- passphrase wallets (depth 1, depth 2) ---------- */
+const MAX_DEPTH = 2;
+async function derive(parent, pass){
+  /* Prototype derivation: SHA-256(parent address | passphrase) -> 20-byte address. Deterministic, so the same passphrase gives the same wallet. */
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parent.toLowerCase() + '|' + pass)));
+  return '0x' + Array.from(h.slice(0,20), x => x.toString(16).padStart(2,'0')).join('').replace(/[a-f]/g,(c,i)=> i%3?c:c.toUpperCase());
+}
+function vPass(){
+  const P = S.pp, last = P.list[P.list.length-1], next = last.depth + 1;
+  const cards = P.list.map((w,i) => `<div class="wnode d${w.depth}"><button class="wcard" aria-pressed="${P.active===i}" data-wsel="${i}">
+      <span class="dep">D${w.depth}</span>
+      <span class="mid"><span class="ttl1">${w.depth ? t('ppW') : t('mainW')}</span><span class="small mono">${fmtAddr(w.addr)}</span></span>
+      <span class="small" style="font-size:11px">${t('depth',{n:w.depth})}</span><span class="radio"></span></button></div>`).join('');
+  let tail = '';
+  if (P.adding){
+    tail = `<div class="wnode d${next}"><div class="ppform">
+      <span class="small" style="font-weight:600;color:var(--tx)">${next===1 ? t('addPp') : t('addSub',{n:next})}</span>
+      <label class="small" for="pp1">${t('ppLbl')}</label>
+      <span class="ppin"><input id="pp1" type="password" dir="auto" autocomplete="new-password" spellcheck="false" value="${esc(P.v1||'')}"><button class="mini" data-act="peek" aria-label="${t('showKey')}">${I.eye}</button></span>
+      <label class="small" for="pp2">${t('ppConfirm')}</label>
+      <span class="ppin"><input id="pp2" type="password" dir="auto" autocomplete="new-password" spellcheck="false" value="${esc(P.v2||'')}"></span>
+      ${P.err ? `<span class="small" style="color:var(--err)">${t(P.err)}</span>` : ''}
+      <div style="display:flex;gap:8px;margin-top:2px">
+        <button class="primary secondary" data-act="ppcancel" style="flex:1;height:40px;font-size:13px">${t('cancel')}</button>
+        <button class="primary" data-act="ppderive" style="flex:1.4;height:40px;font-size:13px" ${P.busy?'disabled':''}>${P.busy ? t('deriving') : t('derive')}</button>
+      </div></div></div>`;
+  } else if (next <= MAX_DEPTH){
+    tail = `<div class="wnode d${next}"><button class="addw" data-act="ppadd"><span class="plusic">${I.plus}</span>${next===1 ? t('addPp') : t('addSub',{n:next})}</button></div>`;
+  } else {
+    tail = `<div class="small" style="text-align:center;padding:6px 0;color:var(--dim)">${t('maxDepth')}</div>`;
+  }
+  const any = P.list.length > 1;
+  return `<div class="screen" style="gap:10px">
+    <div class="head"><button class="back" data-go="${P.from}" aria-label="${t('back')}">${I.back}</button><h1>${t(P.from==='import'?'ppTitleI':'ppTitle')}</h1></div>
+    <p class="small" style="margin:0;line-height:17px">${t(P.from==='import'?'ppSubI':'ppSub')}</p>
+    <div class="wtree">${cards}${tail}</div>
+    ${P.adding || any ? `<p class="warn">${I.warn}<span>${t('ppWarn')}</span></p>` : ''}
+    <button class="primary ${any?'':'secondary'}" data-act="ppfinish" ${P.adding?'disabled':''}>${any ? t('finish') : t('skip')}</button>
+  </div>`;
+}
+function vExport(){
+  return `<div class="screen" style="gap:10px">
+    <div class="head"><button class="back" data-act="hidekey" aria-label="${t('back')}">${I.back}</button><h1>${t('keyTitle')}</h1></div>
+    <div class="keywrap">
+      <pre class="keybox ${S.shown?'':'blurred'}" aria-label="${t('keyTitle')}" ${S.shown?'':'aria-hidden="true"'}>${DISP}</pre>
+      ${S.shown ? '' : `<button class="keycover" data-act="showkey">${I.eye} ${t('showKey')}</button>`}
+    </div>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="primary secondary" data-act="showkey" style="flex:1;height:44px;font-size:14px">${S.shown?I.eyeoff+' '+t('hideKeyShort'):I.eye+' '+t('showKey')}</button>
+      <button class="primary secondary" data-act="dlkey" style="flex:1;height:44px;font-size:14px">${I.dl} ${t('download')}</button>
+    </div>
+    <p class="warn">${I.warn}<span>${t('exWarn2')}</span></p>
+    <button class="primary" data-act="hidekey">${t('hideKey')}</button>
+  </div>`;
+}
+
+/* ---------- render ---------- */
+function render(){
+  applyPrefs();
+  const v = { send:vSend, receive:vReceive, qr:vQR, balance:vBalance, tx:vTx, code:vCode, redeem:vRedeem, settings:vSettings, export:vExport, pass:vPass, setup:vSetup, create:vCreate, import:vImport }[S.view];
+  app.scrollTop = 0;
+  app.innerHTML = v() + (S.sheet ? vSheet() : '') + (S.scanning ? vScan() : '') + (S.dialog ? vDialog() : '') + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : '');
+  const imp = document.getElementById('imp');
+  if (imp) imp.addEventListener('input', () => { S.impText = imp.value; const b = document.getElementById('impbtn'); if (b) b.disabled = !S.impText.trim(); });
+  const f = document.getElementById('impfile');
+  if (f) f.addEventListener('change', () => { const file = f.files && f.files[0]; if (!file) return; file.text().then(txt => { S.impText = txt; S.impErr = false; render(); }); });
+  const to = document.getElementById('to');
+  if (to){
+    to.addEventListener('focus', () => { to.value = S.to; });
+    to.addEventListener('blur',  () => { to.value = fmtAddr(S.to); });
+    to.addEventListener('input', () => { S.to = to.value.trim(); const b = sendBtnState(), btn = document.getElementById('sendbtn'); btn.disabled = b.dis; btn.textContent = b.label; });
+  }
+}
+function flash(msg){ S.toast = msg; render(); clearTimeout(flash.t); flash.t = setTimeout(()=>{ S.toast=''; render(); }, 1600); }
+function clip(x){ try { navigator.clipboard && navigator.clipboard.writeText(x); } catch(_){} }
+
+function press(k){
+  const f = S.view === 'send' ? 'sendAmt' : 'reqAmt';
+  let a = S[f];
+  if (k === 'del') a = a.slice(0,-1);
+  else if (k === '.') { if (!a.includes('.')) a = (a||'0') + '.'; }
+  else {
+    if (a.includes('.') && a.split('.')[1].length >= 2) return;
+    if (a.replace('.','').length >= 9) return;
+    a = a === '0' ? k : a + k;
+  }
+  S[f] = a; render();
+}
+
+app.addEventListener('change', e => {
+  if (e.target.matches('[data-saved]')){ S.saved = e.target.checked; const b = document.getElementById('finishbtn'); if (b) b.disabled = !S.saved; }
+  if (e.target.matches('[data-agree]')){ S.agree = e.target.checked; const b = document.getElementById('revealbtn'); if (b) b.disabled = !S.agree; }
+});
+app.addEventListener('click', e => {
+  const el = e.target.closest('button'); if (!el) return;
+  const d = el.dataset;
+  if (d.sheet){ S.sheet = d.sheet; render(); const f = app.querySelector('.sheet [aria-pressed=true]'); f && f.focus({preventScroll:true}); return; }
+  if (d.go){ if (d.go==='balance' && S.view!=='tx') S.from = S.view; S.view = d.go; S.copied=false; render(); return; }
+  if (d.key){ press(d.key); return; }
+  if (d.ckey){ pressCode(d.ckey); return; }
+  if (d.tok){ S.tok = d.tok; S.sheet = null; render(); return; }
+  if (d.net){ S.net = d.net; S.sheet = null; render(); return; }
+  if (d.lang){ S.lang = d.lang; store('wp_lang', d.lang); S.sheet = null; render(); return; }
+  if (d.cmode){ if (S.cmode !== d.cmode){ S.cmode = d.cmode; if (S.view==='code') genForMode(); else resetRedeem(); } render(); return; }
+  if (d.wsel){ S.pp.active = +d.wsel; render(); return; }
+  if (d.tx){ S.txId = d.tx; S.view = 'tx'; render(); return; }
+  if (d.copy){ clip(d.copy); flash(t('copied')); return; }
+  switch (d.act){
+    case 'closesheet': S.sheet = null; render(); break;
+    case 'clearamt': if (S.view==='send') S.sendAmt=''; else S.reqAmt=''; render(); break;
+    case 'settings': S.setFrom = S.view; S.view = 'settings'; render(); break;
+    case 'theme': S.theme = S.theme==='light' ? 'dark' : 'light'; store('wp_theme', S.theme); render(); break;
+    case 'export': S.shown = false; S.view = 'export'; render(); break;
+    case 'wipeask': S.dialog = 'wipe'; render(); app.querySelector('.dialog .btn-danger').focus({preventScroll:true}); break;
+    case 'closedialog': S.dialog = null; render(); break;
+    case 'wipe':
+      for (const k in BAL) for (const n in BAL[k]) BAL[k][n] = 0;
+      TX.length = 0; S.dialog = null; S.sendAmt = ''; S.reqAmt = ''; S.to = ''; S.code = ''; S.codeReq = null; S.glue = null; clearTimeout(S.glueT); S.shown = false;
+      S.view = 'setup'; flash(t('wiped')); break;
+    case 'create': S.view = 'create'; S.gen = true; S.saved = false; S.shown = false; render();
+      setTimeout(() => { makeKey(); ME = randAddr(); S.gen = false; render(); }, 900); break;
+    case 'finishcreate': if (!S.saved) break; S.shown = false; S.pp = { list:[{depth:0, addr:ME}], active:0, adding:false, err:'', busy:false, from:'create' }; S.view = 'pass'; render(); break;
+    case 'ppadd': S.pp.adding = true; S.pp.err = ''; render(); document.getElementById('pp1').focus({preventScroll:true}); break;
+    case 'ppcancel': S.pp.adding = false; S.pp.err = ''; S.pp.v1 = S.pp.v2 = ''; render(); break;
+    case 'peek': { const a = document.getElementById('pp1'), b = document.getElementById('pp2'); const ty = a.type === 'password' ? 'text' : 'password'; a.type = ty; b.type = ty; break; }
+    case 'ppderive': {
+      const P = S.pp, a = document.getElementById('pp1').value, b = document.getElementById('pp2').value;
+      P.v1 = a; P.v2 = b;
+      if (!a){ P.err = 'ppEmpty'; render(); break; }
+      if (a !== b){ P.err = 'ppMismatch'; render(); break; }
+      const parent = P.list[P.list.length-1]; P.err = ''; P.busy = true; render();
+      Promise.all([derive(parent.addr, a), new Promise(r => setTimeout(r, 600))]).then(([addr]) => {
+        P.list.push({ depth: parent.depth + 1, addr }); P.active = P.list.length - 1; P.adding = false; P.busy = false; P.v1 = P.v2 = ''; render();
+      }); break; }
+    case 'ppfinish': {
+      if (S.pp.adding) break;
+      ME = S.pp.list[S.pp.active].addr;
+      /* A passphrase wallet is a different wallet: in the demo it starts empty. */
+      if (S.pp.active > 0){ for (const k in BAL) for (const n in BAL[k]) BAL[k][n] = 0; TX.length = 0; }
+      S.view = 'send'; flash(t(S.pp.from === 'import' ? 'restored' : 'ready')); break; }
+    case 'import': S.view = 'import'; S.impText = ''; S.impErr = false; S.restoring = false; render(); break;
+    case 'upload': document.getElementById('impfile').click(); break;
+    case 'doimport': {
+      const txt = S.impText.trim(), m = txt.match(/^-----BEGIN OPENSSH PRIVATE KEY-----\s*([A-Za-z0-9+\/=\s]+?)\s*-----END OPENSSH PRIVATE KEY-----$/);
+      if (!m){ S.impErr = true; render(); break; }
+      S.impErr = false; S.restoring = true; render();
+      setTimeout(() => {
+        setKey(m[1].replace(/\s+/g,'')); ME = ME0;
+        for (const k in BAL0) for (const n in BAL0[k]) BAL[k][n] = BAL0[k][n];
+        TX.length = 0; TX0.forEach(x => TX.push(x));
+        S.restoring = false; S.to = '0x91c4E7a2B05d3F8e6A1b9C0d4E2f7a8B3c5D4c2E';
+        S.pp = { list:[{depth:0, addr:ME}], active:0, adding:false, err:'', busy:false, from:'import' }; S.view = 'pass'; render();
+      }, 1100); break; }
+    case 'showkey': S.shown = !S.shown; render(); break;
+    case 'hidekey': S.shown = false; S.view = 'settings'; render(); break;
+    case 'dlkey': { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([PRIV + '\n'], {type:'text/plain'})); a.download = KEY_FILE;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); flash(t('saved',{f:KEY_FILE})); break; }
+    case 'gencode': genForMode(); S.view='code'; render(); break;
+    case 'copycode': clip(S.cmode==='glue' ? (S.glue.phase===2 ? S.glue.c2 : S.glue.c1) : S.code); flash(t('codeCopied')); break;
+    case 'redeem': e.preventDefault(); resetRedeem(); S.view='redeem'; render(); break;
+    case 'exitredeem': S.view='send'; render(); break;
+    case 'editcode': resetRedeem(); render(); break;
+    case 'paycode': { const f = S.found; S.tok=f.tok; S.net=f.net; S.to=f.to; S.view='send';
+      if (f.amt){ S.sendAmt=''; record(f.tok, f.net, f.amt, f.to, 'm_code'); flash(t('toastSent',{a:showAmt(f.amt),t:f.tok,to:fmtAddr(f.to)})); }
+      else { S.sendAmt=''; render(); }
+      S.entry=''; S.found=null; break; }
+    case 'faucet': fund(); break;
+    case 'explorer': flash(t('explorerT')); break;
+    case 'max': S.sendAmt = String(BAL[S.tok][S.net]); render(); break;
+    case 'clear': e.preventDefault(); S.to=''; render(); document.getElementById('to').focus(); break;
+    case 'scan': e.preventDefault(); S.scanning = true; render();
+      clearTimeout(S.scanT); S.scanT = setTimeout(() => {
+        S.scanning = false; S.to = '0x3Be1c9A04f7D52e8b6C0a9F13dE4b7c2A85f6E1d'; S.hit = true;
+        flash(t('scanned')); setTimeout(() => { S.hit = false; render(); }, 1400);
+      }, 2000); break;
+    case 'cancelscan': clearTimeout(S.scanT); S.scanning = false; render(); break;
+    case 'copy': clip(ME); S.copied=true; render(); setTimeout(()=>{ S.copied=false; render(); }, 1800); break;
+    case 'qr': S.view='qr'; render(); break;
+    case 'send': record(S.tok, S.net, S.sendAmt, S.to, 'm_addr'); flash(t('toastSent',{a:showAmt(S.sendAmt),t:S.tok,to:fmtAddr(S.to)})); S.sendAmt=''; setTimeout(render, 0); break;
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (S.view==='pass' && e.key==='Enter' && e.target && e.target.id && e.target.id.startsWith('pp')){ e.preventDefault(); app.querySelector('[data-act="ppderive"]').click(); return; }
+  if (S.dialog){ if (e.key==='Escape'){ S.dialog=null; render(); } return; }
+  if (S.sheet){ if (e.key==='Escape'){ S.sheet=null; render(); } return; }
+  if (!(S.view==='send' || S.view==='receive' || S.view==='redeem')) return;
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (S.view==='redeem'){
+    if (/^[0-9]$/.test(e.key)) { pressCode(e.key); e.preventDefault(); }
+    else if (e.key==='Backspace') { pressCode('del'); e.preventDefault(); }
+    return;
+  }
+  if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); }
+  else if (e.key==='.' || e.key===',') { press('.'); e.preventDefault(); }
+  else if (e.key==='Backspace') { press('del'); e.preventDefault(); }
+});
+
+setInterval(() => {
+  if (S.view === 'balance' && S.faucet){
+    const el = document.getElementById('fct'), ms = fLeft(), cooling = el && el.closest('.faucet').querySelector('.fbar');
+    if (ms > 0 && el) el.textContent = t('faucetNext',{t:hms(ms/FAUCET_REAL*FAUCET_SHOWN)});
+    else if (ms === 0 && cooling && !S.sheet) render();
+  }
+  if (S.view !== 'code') return;
+  const x = left(), el = document.getElementById('ttltext');
+  if (x === 0) { if (el && el.textContent !== t('expired')) render(); }
+  else if (el) el.textContent = t('expiresIn',{t:mmss(x)});
+}, 100);
+render();
+})();
+</script>
+</body>
+</html>
