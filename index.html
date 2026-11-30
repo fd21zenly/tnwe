@@ -228,6 +228,14 @@ textarea.wimp{font-size:13px;line-height:20px;word-break:normal}
 .balbox{gap:5px}
 .balbtn{gap:8px;padding-inline:8px 4px}
 .sheet .faucet{background:var(--s1)}
+.hasnav .screen{height:calc(100% - 64px);padding-bottom:12px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:stretch;padding:6px 10px 8px;background:var(--bg);border-top:1px solid var(--s1)}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--mu);border-radius:12px}
+.nav .ic{width:48px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.nav button:hover{color:var(--tx)}
+.nav button[aria-current=page]{color:var(--tx);font-weight:600}
+.nav button[aria-current=page] .ic{color:var(--tx)}
+.hasnav .toast{bottom:84px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -536,7 +544,7 @@ function sendBtnState(){
 }
 function vSend(){
   const b = sendBtnState(), n = parseFloat(S.sendAmt||'0'), over = n > BAL[S.tok][S.net];
-  return `<div class="screen">${seg('send')}
+  return `<div class="screen">
     <label class="bar ${S.hit?'hit':''}" for="to">
       <span class="lbl">${t('to')}</span>
       <input id="to" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${t('toPh')}" value="${esc(fmtAddr(S.to))}">
@@ -556,7 +564,7 @@ function vSend(){
 }
 function vReceive(){
   const n = parseFloat(S.reqAmt||'0');
-  return `<div class="screen">${seg('receive')}
+  return `<div class="screen">
     <div class="addr">
       <span class="t"><span class="small">${t('yourAddr',{n:S.net})}</span><span class="mono" style="font-size:14px;font-weight:500">${fmtAddr(ME)}</span></span>
       <button class="copy ${S.copied?'done':''}" data-act="copy">${S.copied?I.check+t('copied'):I.copy+t('copy')}</button>
@@ -818,7 +826,7 @@ function vTx(){
 /* ---------- settings ---------- */
 function vSettings(){
   return `<div class="screen" style="gap:8px">
-    <div class="head"><button class="back" data-go="${S.setFrom}" aria-label="${t('back')}">${I.back}</button><h1>${t('settings')}</h1></div>
+    <div class="head"><h1>${t('settings')}</h1></div>
     <p class="legend" style="margin-top:8px">${t('appearance')}</p>
     <button class="srow" role="switch" aria-checked="${S.theme==='light'}" data-act="theme">
       <span class="sico">${I.sun}</span><span class="mid"><span class="ttl1">${t('lightMode')}</span></span>
@@ -983,12 +991,23 @@ function restoreSample(){
   S.restoring = false; S.to = '0x91c4E7a2B05d3F8e6A1b9C0d4E2f7a8B3c5D4c2E';
   S.pp = { list:[{depth:0, addr:ME}], active:0, adding:false, err:'', busy:false, from:'import' }; S.view = 'pass'; render();
 }
+const NAV_VIEWS = ['send','receive','settings'];
+function vNav(){
+  const item = (v, act, icon, label) => `<button ${act} ${S.view===v?'aria-current="page"':''}><span class="ic">${icon}</span>${label}</button>`;
+  return `<nav class="nav" aria-label="${t('mode')}">
+    ${item('send','data-go="send"',I.up,t('send'))}
+    ${item('receive','data-go="receive"',I.down,t('receive'))}
+    ${item('settings','data-act="settings"',I.gear.replace('width="18" height="18"','width="17" height="17"'),t('settings'))}
+  </nav>`;
+}
 /* ---------- render ---------- */
 function render(){
   applyPrefs();
   const v = { send:vSend, receive:vReceive, qr:vQR, balance:vBalance, tx:vTx, code:vCode, redeem:vRedeem, settings:vSettings, export:vExport, pass:vPass, setup:vSetup, create:vCreate, import:vImport }[S.view];
   app.scrollTop = 0;
-  app.innerHTML = v() + (S.sheet ? vSheet() : '') + (S.scanning ? vScan() : '') + (S.dialog ? vDialog() : '') + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : '');
+  const nav = NAV_VIEWS.includes(S.view);
+  app.classList.toggle('hasnav', nav);
+  app.innerHTML = v() + (nav ? vNav() : '') + (S.sheet ? vSheet() : '') + (S.scanning ? vScan() : '') + (S.dialog ? vDialog() : '') + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : '');
   const imp = document.getElementById('imp');
   if (imp) imp.addEventListener('input', () => { S.impText = imp.value; const b = document.getElementById('impbtn'); if (b) b.disabled = !S.impText.trim(); const c = document.getElementById('wcnt'); if (c) c.textContent = wcount(); });
   const f = document.getElementById('impfile');
@@ -1038,7 +1057,7 @@ app.addEventListener('click', e => {
   switch (d.act){
     case 'closesheet': S.sheet = null; render(); break;
     case 'clearamt': if (S.view==='send') S.sendAmt=''; else S.reqAmt=''; render(); break;
-    case 'settings': S.setFrom = S.view; S.view = 'settings'; render(); break;
+    case 'settings': S.view = 'settings'; S.sheet = null; render(); break;
     case 'theme': S.theme = S.theme==='light' ? 'dark' : 'light'; store('wp_theme', S.theme); render(); break;
     case 'export': S.shown = false; S.view = 'export'; render(); break;
     case 'wipeask': S.dialog = 'wipe'; render(); app.querySelector('.dialog .btn-danger').focus({preventScroll:true}); break;
